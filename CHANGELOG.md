@@ -9,3 +9,5 @@
 - Non-destructive silence & retake cut analyzer (`cut-retakes`).
 - AI-friendly inspection & ripple patch commands (`inspect`, `patch`).
 - Bundled English AI agent skill (`skills/rereel/SKILL.md`).
+- Fix: support FFmpeg 7.1+ (including 9.x, where `-filter_complex_script` was removed) by passing filter graphs via `-/filter_complex`, with automatic fallback for older builds.
+- Command failure errors now include the last stderr line.

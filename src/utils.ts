@@ -126,8 +126,9 @@ export function runProcess(
   const stdout = res.stdout ?? "";
   const stderr = res.stderr ?? "";
   if (status !== 0 && !options.allowFailure) {
+    const lastErr = stderr.trim().split("\n").pop()?.trim();
     throw new RereelError(
-      `Command failed (exit ${status}): ${cmd} ${args.slice(0, 4).join(" ")}`,
+      `Command failed (exit ${status}): ${cmd} ${args.slice(0, 4).join(" ")}${lastErr ? ` -- ${lastErr}` : ""}`,
       EXIT_COMMAND,
       { exitCode: status, stderr: stderr.slice(-1500), stdout: stdout.slice(-500) },
     );
@@ -137,6 +138,28 @@ export function runProcess(
 
 export function ffmpegBin(): string {
   return process.env.REREEL_FFMPEG_BIN || process.env.TSURUGI_FFMPEG_BIN || "ffmpeg";
+}
+
+let filterScriptFlag: string | null = null;
+
+/**
+ * Returns ffmpeg arguments that load a filter graph from a file.
+ *
+ * FFmpeg 7.1+ uses `-/filter_complex <file>`; `-filter_complex_script` was
+ * deprecated in 7.1 and removed in later releases. Older builds only support
+ * the legacy flag, so the supported one is detected once and cached.
+ */
+export function filterScriptArgs(path: string): string[] {
+  if (filterScriptFlag === null) {
+    let help = "";
+    try {
+      help = runProcess(ffmpegBin(), ["-hide_banner", "-h", "full"], { allowFailure: true, timeoutMs: 60_000 }).stdout;
+    } catch {
+      help = "";
+    }
+    filterScriptFlag = help.includes("-/filter_complex") ? "-/filter_complex" : "-filter_complex_script";
+  }
+  return [filterScriptFlag, path];
 }
 
 export function ffprobeBin(): string {

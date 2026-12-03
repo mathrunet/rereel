@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type MixPlan } from "../types.js";
-import { EXIT_COMMAND, EXIT_FAIL, EXIT_USAGE, RereelError, ffmpegBin, probeMedia, runProcess, sha256File, writeJsonFile } from "../utils.js";
+import { EXIT_COMMAND, EXIT_FAIL, EXIT_USAGE, RereelError, ffmpegBin, filterScriptArgs, probeMedia, runProcess, sha256File, writeJsonFile } from "../utils.js";
 
 const AUDIO_FORMAT = "aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
 const SPEECH_JOIN_SEC = 0.8;
@@ -331,7 +331,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
   const filterScript = join(stemsDir, "filter_complex.txt");
   writeFileSync(filterScript, graph.filters.join(";\n"), "utf8");
   const premixWav = join(stemsDir, "premix.wav");
-  const cmd = ["-y", "-hide_banner", "-v", "error", ...graph.inputs, "-filter_complex_script", filterScript];
+  const cmd = ["-y", "-hide_banner", "-v", "error", ...graph.inputs, ...filterScriptArgs(filterScript)];
   for (const name of STEMS) {
     cmd.push("-map", `[o_${name}]`, "-ar", "48000", "-c:a", "pcm_s16le", join(stemsDir, `${name}.wav`));
   }
