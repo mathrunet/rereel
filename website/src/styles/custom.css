@@ -1,0 +1,11 @@
+:root {
+  --sl-color-accent-low: #3a120b;
+  --sl-color-accent: #ff4d2e;
+  --sl-color-accent-high: #ffc4b8;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #ffe1da;
+  --sl-color-accent: #d8361a;
+  --sl-color-accent-high: #5c1608;
+}
+.hero .tagline { max-width: 40rem; }

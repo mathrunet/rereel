@@ -4,6 +4,8 @@
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+📖 **Documentation: [rereel.mathru.net](https://rereel.mathru.net)**
+
 ## Why `rereel`?
 
 When AI coding agents (Claude Code, Codex, Cursor, etc.) produce or iterate on Remotion videos, three bottlenecks quickly appear:
@@ -43,7 +45,7 @@ Requires **Node.js >= 22** and **`ffmpeg` / `ffprobe`** in `PATH`.
 npx @mathrunet/rereel freeze ./reels/ep01 \
   --props ./work/props.json \
   --mix-plan ./work/mix_plan.json \
-  --template-dir ./remotion-template \
+  --template-source local --template-path ../../remotion-template \
   --composition Main \
   --aspect 16:9 --fps 30
 
@@ -53,10 +55,11 @@ npx @mathrunet/rereel validate ./reels/ep01
 # 3. Hydrate media & build MP4 incrementally
 npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 
-# 4. Edit one cut/caption in props.json (or ripple-shift timestamps) and rebuild only that chunk
-npx @mathrunet/rereel patch ./reels/ep01 ripple-shift --at-sec 12.0 --delta-sec -0.5
+# 4. Edit one cut/caption in props.json and rebuild: only the affected chunk re-renders
 npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 ```
+
+> `--template-path` is resolved relative to the reel directory. See the [full documentation](https://rereel.mathru.net) for every command and file format.
 
 ## Non-Destructive Silence & Retake Cutting
 
