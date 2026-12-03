@@ -157,7 +157,11 @@ export function filterScriptArgs(path: string): string[] {
     } catch {
       help = "";
     }
-    filterScriptFlag = help.includes("-/filter_complex") ? "-/filter_complex" : "-filter_complex_script";
+    // Recent builds no longer mention the legacy flag at all, so default to the
+    // modern syntax and only fall back when the help lists the legacy flag
+    // without referring to -/filter_complex (FFmpeg < 7.1).
+    const legacyOnly = help.includes("filter_complex_script") && !help.includes("-/filter_complex");
+    filterScriptFlag = legacyOnly ? "-filter_complex_script" : "-/filter_complex";
   }
   return [filterScriptFlag, path];
 }
