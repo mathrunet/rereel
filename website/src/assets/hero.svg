@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none" font-family="ui-monospace,Menlo,monospace">
+  <defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs>
+  <text x="20" y="40" fill="#a9928b" font-size="13">build/chunks/</text>
+  <g>
+    <rect x="20" y="60" width="80" height="44" rx="6" fill="#2a1712" stroke="#4a2a21"/>
+    <rect x="110" y="60" width="80" height="44" rx="6" fill="#2a1712" stroke="#4a2a21"/>
+    <rect x="200" y="60" width="80" height="44" rx="6" fill="#ff4d2e" filter="url(#g)" opacity=".7"/>
+    <rect x="200" y="60" width="80" height="44" rx="6" fill="#ff4d2e"/>
+    <rect x="290" y="60" width="80" height="44" rx="6" fill="#2a1712" stroke="#4a2a21"/>
+    <text x="60" y="88" fill="#a9928b" font-size="12" text-anchor="middle">reuse</text>
+    <text x="150" y="88" fill="#a9928b" font-size="12" text-anchor="middle">reuse</text>
+    <text x="240" y="88" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">render</text>
+    <text x="330" y="88" fill="#a9928b" font-size="12" text-anchor="middle">reuse</text>
+  </g>
+  <path d="M240 112v26" stroke="#ff4d2e" stroke-width="2" stroke-dasharray="4 4"/>
+  <rect x="120" y="146" width="240" height="40" rx="6" fill="#1b1010" stroke="#4a2a21"/>
+  <text x="134" y="171" fill="#ffc4b8" font-size="12">props.json  "cta": "Try it"</text>
+  <rect x="20" y="214" width="350" height="56" rx="8" fill="#1b1010" stroke="#4a2a21"/>
+  <text x="34" y="238" fill="#a9928b" font-size="12">$ rereel build ./reels/ep01</text>
+  <text x="34" y="258" fill="#fff" font-size="12">chunksRendered: <tspan fill="#ff4d2e" font-weight="700">1</tspan>  chunksReused: 3</text>
+</svg>

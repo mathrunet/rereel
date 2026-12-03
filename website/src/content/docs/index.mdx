@@ -1,10 +1,13 @@
 ---
-title: rereel
+title: Video-as-Code for Remotion & AI agents
 description: Video-as-Code toolkit for Remotion and AI agents. Keep tiny JSON and lockfiles in Git, re-render only the chunk you changed, mix audio with FFmpeg, and cut silence and retakes without touching the source.
 template: splash
 hero:
   title: Change one caption. Re-render one chunk, not the whole video.
   tagline: rereel keeps your Remotion video as small JSON plus a lockfile in Git, hashes every render chunk by only the props and media it actually shows, and rebuilds just the chunks you touched.
+  image:
+    file: ../../assets/hero.svg
+    alt: Four render chunks; only the one containing the edited caption is re-rendered, the other three are reused.
   actions:
     - text: Get started
       link: /getting-started/quick-start/
@@ -23,7 +26,15 @@ npx @mathrunet/rereel build ./reels/ep01
 ```
 
 ```json
-{"status":"built","outPath":".../build/output.mp4","totalFrames":300,"fps":30,"chunksTotal":2,"chunksRendered":1,"chunksReused":1}
+{
+  "status": "built",
+  "outPath": ".../build/output.mp4",
+  "totalFrames": 300,
+  "fps": 30,
+  "chunksTotal": 2,
+  "chunksRendered": 1,
+  "chunksReused": 1
+}
 ```
 
 ## Three problems, three fixes
