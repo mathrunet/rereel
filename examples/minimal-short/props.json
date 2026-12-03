@@ -1,0 +1,24 @@
+{
+  "aspect": "9:16",
+  "duration_sec": 10,
+  "hook": {
+    "type": "question",
+    "text": "Still re-rendering the whole video for 1 typo?",
+    "start_sec": 0,
+    "end_sec": 3
+  },
+  "scenes": [
+    {
+      "asset_type": "text",
+      "start_sec": 3,
+      "end_sec": 7,
+      "text": "Edit 1 line in props.json.\nRebuild only 1 chunk."
+    }
+  ],
+  "cta": {
+    "text": "Try @mathrunet/rereel",
+    "button_label": "Star on GitHub",
+    "start_sec": 7,
+    "end_sec": 10
+  }
+}

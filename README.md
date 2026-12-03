@@ -1,0 +1,115 @@
+# rereel (`@mathrunet/rereel`)
+
+> **Video-as-Code toolkit for Remotion & AI agents** — keep only tiny JSON + lockfiles in Git, edit a single cut or caption without re-rendering the entire video, mix multi-track audio cleanly via FFmpeg, and cut silence/retakes non-destructively.
+
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## Why `rereel`?
+
+When AI coding agents (Claude Code, Codex, Cursor, etc.) produce or iterate on Remotion videos, three bottlenecks quickly appear:
+
+1. **Git repository bloat**: Committing PNG frames, uncompressed WAV narrations, B-roll clips, and rendered MP4s balloons `.git` to gigabytes.
+2. **Full re-renders on tiny tweaks**: Changing one caption or swapping one B-roll clip invalidates the entire Remotion render instead of re-rendering only the affected 10-second chunk.
+3. **Destructive audio edits**: Trimming silences or stumbles/retakes by rewriting WAV files makes frame-accurate tweaks painful and degrades iteration speed.
+
+`rereel` treats a video like an application repository:
+
+- **Source of truth in Git (tens of KB)**: `rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`, `timing.json`, `captions.srt`, and `diagrams/*.svg`.
+- **Build output (gitignored)**: `media/` (hydrated on demand from `rereel.lock.json`) and `build/` (chunk cache + stems + final MP4).
+
+## Features
+
+- **Lockfile-based asset hydration (`freeze` / `hydrate`)**: Pluggable storage providers (`local-cache`, S3 / Cloudflare R2 / GCS via lightweight SigV4, read-only `http`, or `command` for any custom asset DB). Verified by SHA-256 on every restore.
+- **Slice-hashed incremental chunk rendering (`build`)**: Hashes only the cuts, scenes, overlays, and media SHA-256s intersecting each `[startFrame, endFrame]` chunk. Unchanged chunks are reused in 0s and concatenated via `ffmpeg -c copy`.
+- **Glitch-free FFmpeg multi-track audio compilation**: Renders video chunks `--muted` and compiles narration segments, BGM with automatic speech-interval ducking, SFX, and 2-pass EBU R128 `loudnorm` in a single FFmpeg pass — eliminating chunk-boundary audio clicks.
+- **Non-destructive silence & retake cutting (`cut-retakes`)**: Uses Whisper word timestamps (`--asr-json`) + FFmpeg `silencedetect` to drop false starts, stumbles, fillers, and long silences without modifying original audio/video files (`tempo_ratio = 1.0`).
+- **AI-friendly ripple patching (`patch` / `inspect`)**: Shift downstream timestamps across `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` atomically with `ripple-shift`, or trim individual segments.
+- **Bundled AI Agent Skill**: Includes [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) for Claude Code, Codex, and Cursor.
+
+## Installation
+
+```bash
+npm install -D @mathrunet/rereel
+# or run directly
+npx @mathrunet/rereel --help
+```
+
+Requires **Node.js >= 22** and **`ffmpeg` / `ffprobe`** in `PATH`.
+
+## Quick Start
+
+```bash
+# 1. Freeze a Remotion working directory into a Git-slim rereel directory
+npx @mathrunet/rereel freeze ./reels/ep01 \
+  --props ./work/props.json \
+  --mix-plan ./work/mix_plan.json \
+  --template-dir ./remotion-template \
+  --composition Main \
+  --aspect 16:9 --fps 30
+
+# 2. Validate lockfile & references (safe for CI, no media required on disk)
+npx @mathrunet/rereel validate ./reels/ep01
+
+# 3. Hydrate media & build MP4 incrementally
+npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
+
+# 4. Edit one cut/caption in props.json (or ripple-shift timestamps) and rebuild only that chunk
+npx @mathrunet/rereel patch ./reels/ep01 ripple-shift --at-sec 12.0 --delta-sec -0.5
+npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
+```
+
+## Non-Destructive Silence & Retake Cutting
+
+```bash
+npx @mathrunet/rereel cut-retakes \
+  --input ./raw/narration_take1.wav \
+  --asr-json ./raw/asr.json \
+  --script ./script.md \
+  --target-sec 45 \
+  --out ./reels/ep01/cuts.json
+```
+
+The original WAV/MP4 is never modified. Each kept utterance is emitted as a segment (`srcStartSec`, `durationSec`, `timelineStartSec`, `fadeInSec`, `fadeOutSec`) ready for `mix_plan.json`.
+
+## Pluggable Storage (`rereel.storage.json`)
+
+Configure `rereel.storage.json` in your project root (or pass `--storage-config <path>`):
+
+```json
+{
+  "defaultProvider": "r2",
+  "providers": {
+    "r2": {
+      "type": "s3",
+      "bucket": "my-video-assets",
+      "endpoint": "https://<account-id>.r2.cloudflarestorage.com",
+      "region": "auto",
+      "prefix": "rereel",
+      "accessKeyEnv": "R2_ACCESS_KEY_ID",
+      "secretKeyEnv": "R2_SECRET_ACCESS_KEY"
+    },
+    "custom": {
+      "type": "command",
+      "storeCommand": "my-asset-cli add {path} --kind {kind} --json",
+      "resolveCommand": "my-asset-cli get {uri} --json"
+    }
+  }
+}
+```
+
+## Recommended `.gitignore`
+
+```gitignore
+**/media/
+**/build/
+```
+
+Commit `rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`, `timing.json`, `captions.srt`, `chapters.json`, and `diagrams/*.svg`.
+
+## Community Note
+
+`@mathrunet/rereel` is an independent community-built tool designed to work with [Remotion](https://www.remotion.dev/) and is not officially affiliated with or endorsed by Remotion AG.
+
+## License
+
+[MIT](LICENSE) © mathru

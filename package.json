@@ -1,0 +1,61 @@
+{
+  "name": "@mathrunet/rereel",
+  "version": "0.1.0",
+  "description": "Video-as-Code toolkit for Remotion & AI agents: lockfile-based asset management, slice-hashed incremental chunk rendering, glitch-free FFmpeg audio compilation, and non-destructive silence/retake cutting.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "rereel": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mathrunet/rereel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mathrunet/rereel/issues"
+  },
+  "homepage": "https://github.com/mathrunet/rereel#readme",
+  "keywords": [
+    "remotion",
+    "react",
+    "video-as-code",
+    "incremental-render",
+    "ai-agent",
+    "claude-code",
+    "ffmpeg",
+    "lockfile",
+    "non-destructive-editing"
+  ],
+  "author": "mathru",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

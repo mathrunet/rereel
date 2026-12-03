@@ -1,0 +1,187 @@
+/**
+ * Remotion template staging, source hashing, and node_modules caching.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import type { StorageRegistry } from "../storage/provider.js";
+import type { RereelSpec, TemplateRef } from "../types.js";
+import { EXIT_DEPENDENCY, EXIT_USAGE, RereelError, fastCopyFile, runProcess, sha256File } from "../utils.js";
+
+export const ENTRY_CANDIDATES = ["src/index.ts", "src/index.tsx", "src/index.js", "src/Root.tsx"];
+
+/** Hashes template source files (`package.json`, `remotion.config.*`, `src/**`). Excludes dynamic `public/media/`. */
+export function computeTemplateSourceSha(templateDir: string): string {
+  const root = resolve(templateDir);
+  const digest = createHash("sha256");
+
+  for (const name of readdirSync(root).sort()) {
+    const full = join(root, name);
+    if (statSync(full).isFile() && (name === "package.json" || name.startsWith("remotion.config"))) {
+      digest.update(name + "\0");
+      digest.update(readFileSync(full));
+    }
+  }
+
+  const walk = (dir: string) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        const rel = relative(root, full).replace(/\\/g, "/");
+        digest.update(rel + "\0");
+        digest.update(readFileSync(full));
+      }
+    }
+  };
+
+  walk(join(root, "src"));
+  return digest.digest("hex");
+}
+
+export function detectTemplateEntry(templateDir: string, explicitEntry?: string): string {
+  if (explicitEntry) {
+    if (!existsSync(join(templateDir, explicitEntry))) {
+      throw new RereelError(`Remotion entry not found: ${explicitEntry}`, EXIT_USAGE);
+    }
+    return explicitEntry;
+  }
+  for (const candidate of ENTRY_CANDIDATES) {
+    if (existsSync(join(templateDir, candidate))) return candidate;
+  }
+  throw new RereelError(`Could not find Remotion entry in ${templateDir}`, EXIT_USAGE);
+}
+
+export function resolveRemotionBin(templateDir: string): string[] {
+  const override = process.env.REREEL_REMOTION_BIN || process.env.TSURUGI_REMOTION_BIN;
+  if (override) return [override];
+  const local = join(resolve(templateDir), "node_modules", ".bin", "remotion");
+  if (existsSync(local)) return [local];
+  return ["npx", "remotion"];
+}
+
+function copyTree(src: string, dest: string, skipNames: Set<string>): void {
+  mkdirSync(dest, { recursive: true });
+  for (const entry of readdirSync(src, { withFileTypes: true })) {
+    if (skipNames.has(entry.name)) continue;
+    const from = join(src, entry.name);
+    const to = join(dest, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(from, to, new Set());
+    } else if (entry.isFile()) {
+      fastCopyFile(from, to);
+    }
+  }
+}
+
+export async function resolveTemplateDirectory(
+  template: TemplateRef,
+  reelDir: string,
+  storage: StorageRegistry,
+): Promise<string> {
+  if (template.source === "local") {
+    if (!template.path) {
+      throw new RereelError("template.path is required when template.source === 'local'", EXIT_USAGE);
+    }
+    const dir = resolve(reelDir, template.path);
+    if (!existsSync(join(dir, "package.json"))) {
+      throw new RereelError(`Local template package.json not found: ${dir}`, EXIT_USAGE);
+    }
+    return dir;
+  }
+
+  if (template.source === "builtin") {
+    const builtinRoots = [
+      process.env.REREEL_TEMPLATES_DIR,
+      join(homedir(), ".samurai", "templates", "remotion"),
+    ].filter((p): p is string => Boolean(p));
+    for (const root of builtinRoots) {
+      const candidate = join(root, template.name);
+      if (existsSync(join(candidate, "package.json"))) {
+        return candidate;
+      }
+    }
+    throw new RereelError(`Builtin template "${template.name}" not found`, EXIT_DEPENDENCY);
+  }
+
+  // source === "storage" (tar.gz archive)
+  if (!template.uri) {
+    throw new RereelError("template.uri is required when template.source === 'storage'", EXIT_USAGE);
+  }
+  const cacheRoot = join(homedir(), ".cache", "rereel", "templates");
+  mkdirSync(cacheRoot, { recursive: true });
+  const key = createHash("sha256").update(`${template.provider ?? ""}:${template.uri}`).digest("hex").slice(0, 16);
+  const extractedDir = join(cacheRoot, `${template.name}-${key}`);
+  if (existsSync(join(extractedDir, "package.json"))) {
+    return extractedDir;
+  }
+  const archivePath = join(cacheRoot, `${template.name}-${key}.tar.gz`);
+  const provider = storage.get(template.provider);
+  await provider.resolve({ uri: template.uri, destPath: archivePath });
+  mkdirSync(extractedDir, { recursive: true });
+  runProcess("tar", ["-xzf", archivePath, "-C", extractedDir], { timeoutMs: 120_000 });
+  return extractedDir;
+}
+
+/**
+ * Stages a template workspace with cached `node_modules` and copies hydrated `media/` into `public/`.
+ */
+export async function stageTemplateWorkspace(
+  spec: RereelSpec,
+  reelDir: string,
+  storage: StorageRegistry,
+  explicitTemplateDir?: string,
+): Promise<{ workTemplateDir: string; sourceTemplateDir: string }> {
+  const sourceTemplateDir = explicitTemplateDir
+    ? resolve(explicitTemplateDir)
+    : spec.template
+      ? await resolveTemplateDirectory(spec.template, reelDir, storage)
+      : (() => {
+          throw new RereelError("No template specified in rereel.json or --template-dir", EXIT_USAGE);
+        })();
+
+  const workTemplateDir = join(reelDir, "build", "template");
+  const skip = new Set(["node_modules", ".remotion", "out", "props"]);
+  copyTree(sourceTemplateDir, workTemplateDir, skip);
+
+  // Reuse node_modules from source template or global lockfile cache
+  const destModules = join(workTemplateDir, "node_modules");
+  if (!existsSync(destModules)) {
+    const sourceModules = join(sourceTemplateDir, "node_modules");
+    if (existsSync(sourceModules)) {
+      const cpRes = runProcess("cp", ["-Rc", sourceModules, workTemplateDir], { allowFailure: true });
+      if (cpRes.status !== 0) {
+        runProcess("cp", ["-R", sourceModules, workTemplateDir]);
+      }
+    } else {
+      const lockFile = join(workTemplateDir, "package-lock.json");
+      const lockHash = existsSync(lockFile) ? sha256File(lockFile).slice(0, 16) : "nolock";
+      const cacheDir = join(homedir(), ".cache", "rereel", "node_modules", `${spec.template?.name ?? "tpl"}-${lockHash}`);
+      const cachedModules = join(cacheDir, "node_modules");
+      if (!existsSync(cachedModules)) {
+        runProcess("npm", [existsSync(lockFile) ? "ci" : "install", "--no-audit", "--no-fund"], {
+          cwd: workTemplateDir,
+          timeoutMs: 600_000,
+        });
+        mkdirSync(cacheDir, { recursive: true });
+        runProcess("cp", ["-Rc", destModules, cacheDir], { allowFailure: true });
+      } else {
+        const cpRes = runProcess("cp", ["-Rc", cachedModules, workTemplateDir], { allowFailure: true });
+        if (cpRes.status !== 0) {
+          runProcess("cp", ["-R", cachedModules, workTemplateDir]);
+        }
+      }
+    }
+  }
+
+  // Copy hydrated media/ into template public/media/
+  const mediaSrc = join(reelDir, "media");
+  if (existsSync(mediaSrc)) {
+    copyTree(mediaSrc, join(workTemplateDir, "public", "media"), new Set());
+  }
+
+  return { workTemplateDir, sourceTemplateDir };
+}

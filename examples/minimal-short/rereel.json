@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "remotion_single",
+  "template": {
+    "source": "builtin",
+    "name": "short",
+    "composition": "Short-9x16"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "aspect": "9:16",
+    "fps": 30,
+    "chunkFrames": 150
+  },
+  "slicePreset": "scenes",
+  "audioMode": "mix_plan"
+}

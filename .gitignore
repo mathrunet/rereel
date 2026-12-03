@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.test-dist/
+*.log
+.DS_Store
+examples/*/media/
+examples/*/build/
