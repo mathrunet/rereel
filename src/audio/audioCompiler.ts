@@ -154,9 +154,11 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
   };
   const masterLufs = audioCfg.master_lufs ?? audioCfg.narration_lufs;
   const duration = Number(options.plan.duration_sec ?? 0);
-  if (!(duration > 0)) {
+  if (!Number.isFinite(duration) || duration <= 0) {
     throw new RereelError("mix_plan.json requires a positive duration_sec", EXIT_USAGE);
   }
+  // Dynamic loudness normalization can take longer than the short-video default.
+  const timeoutMs = options.timeoutMs ?? Math.max(600_000, Math.ceil(duration * 1000));
 
   const resolveMedia = (p: string): string => {
     const abs = isAbsolute(p) ? p : resolve(baseDir, p);
@@ -336,7 +338,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
     cmd.push("-map", `[o_${name}]`, "-ar", "48000", "-c:a", "pcm_s16le", join(stemsDir, `${name}.wav`));
   }
   cmd.push("-map", "[premix]", "-ar", "48000", "-c:a", "pcm_s16le", premixWav);
-  runProcess(ffmpegBin(), cmd, { timeoutMs: options.timeoutMs ?? 600_000 });
+  runProcess(ffmpegBin(), cmd, { timeoutMs });
 
   const mixWav = join(outDir, "mix.wav");
   if (options.scope === "final") {
@@ -353,7 +355,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
         "null",
         "-",
       ],
-      { timeoutMs: options.timeoutMs ?? 600_000 },
+      { timeoutMs },
     );
     const match = pass1.stderr.match(/\{[^{}]*"input_i"[^{}]*\}/s);
     if (!match) {
@@ -365,7 +367,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
     runProcess(
       ffmpegBin(),
       ["-y", "-hide_banner", "-v", "error", "-i", premixWav, "-af", flt, "-ar", "48000", "-c:a", "pcm_s16le", mixWav],
-      { timeoutMs: options.timeoutMs ?? 600_000 },
+      { timeoutMs },
     );
   } else {
     runProcess("mv", ["-f", premixWav, mixWav]);
@@ -425,7 +427,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
         "+faststart",
         outVideo,
       ],
-      { timeoutMs: options.timeoutMs ?? 600_000 },
+      { timeoutMs },
     );
     result.video = outVideo;
     result.videoSha256 = sha256File(outVideo);
