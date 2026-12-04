@@ -10,7 +10,8 @@ Converts a Remotion working directory (a `props.json`, an optional `mix_plan.jso
 ## Synopsis
 
 ```bash
-rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>]
+rereel freeze <reel_dir> [--spec <rereel.json>] [--known-uris <paths.json>]
+              [--props <props.json>] [--mix-plan <mix_plan.json>]
               [--template-dir <dir>] [--template-source local|builtin|storage]
               [--template-name <name>] [--template-path <dir>] [--template-uri <uri>]
               [--template-provider <name>] [--entry <file>] [--composition <id>]
@@ -26,7 +27,7 @@ rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>]
 
 ## What it does
 
-1. **Builds the spec.** Each `rereel.json` field is resolved as *flag → value in an existing `<reel_dir>/rereel.json` → built-in default*. `propsFile`, `mixPlanFile`, and `lockFile` default to `props.json`, `mix_plan.json`, and `rereel.lock.json` on new bundles.
+1. **Builds the spec.** Explicit flags override the input spec. Use `--spec` to provide the input spec or omit it to reuse `<reel_dir>/rereel.json` when present. Missing fields use defaults such as `props.json`, `mix_plan.json`, and `rereel.lock.json`.
 2. **Indexes the existing lockfile** (if any) by SHA-256 so unchanged files are never uploaded twice.
 3. **Builds the search bases** used to resolve relative paths, in order: `<reel_dir>`, the directory of `--props`, the directory of `--mix-plan`, `<template-dir>/public`, `<template-dir>`.
 4. **Walks `props.json`** recursively. Values under keys named `output`, `layoutReport`, or `log` are skipped. Every other string that ends in a media extension and is not an `http(s)://` or `data:` URL is treated as a media reference:
@@ -34,6 +35,7 @@ rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>]
    - **Not found on disk:** the string is left unchanged. If the existing lockfile has an item with exactly that key, the entry is carried over.
    - **Inside `<template-dir>/public/fonts/`, `public/sfx/`, or `public/sample/`:** locked as a `"template"` item keyed by its path relative to `public/` (e.g. `fonts/Inter.ttf`). Nothing is uploaded.
    - **Same SHA-256 as an existing `"storage"` item with a `uri`:** the existing entry and key are reused. No upload.
+   - **Listed in `--known-uris`:** locks the local file by SHA-256 with the supplied URI and skips the upload. The selected provider must resolve that URI to the same bytes.
    - **Otherwise:** the file is stored with the storage provider (`--provider`, or the config's `defaultProvider`), keyed as `media/<slug>_<sha256[0:8]><ext>` (the slug is the file stem with characters outside `A-Za-z0-9_-` replaced by `_`, max 40 chars). Images, video, and audio are probed with `ffprobe` for `durationSec`, `width`, `height`, `fps`, and `vfr`. Probe failures are ignored.
    - Unless `--no-keep-media` is set, the file is copied (copy-on-write clone where supported) to `<reel_dir>/<key>`.
    - The string in `props.json` is replaced with the lock key.
@@ -53,6 +55,8 @@ A re-freeze preserves `customSlices`, `parts`, render settings, and the existing
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `<reel_dir>` | path (positional) | — (required) | Output bundle directory. |
+| `--spec` | path | `<reel_dir>/rereel.json` if present | Input spec, including composite parts and custom file names. |
+| `--known-uris` | path | — | JSON object mapping local file paths to existing URIs in the selected storage provider. Relative keys resolve from the current directory. |
 | `--props` | path | — | Source props JSON. Defaults to the bundle's props file if it exists. An explicit missing path exits with code `2`. |
 | `--mix-plan` | path | — | Source mix plan. Uses the bundle's mix plan if the option is omitted or the source is absent. |
 | `--template-dir` | path | — | Local Remotion template directory. Used only to **resolve** relative media paths and detect template-static assets. It is **not** recorded in `rereel.json`; use `--template-source local --template-path` for that. |
@@ -98,7 +102,7 @@ A re-freeze preserves `customSlices`, `parts`, render settings, and the existing
 | --- | --- |
 | `reelDir` | Absolute bundle path. |
 | `lockedCount` | Number of items in the written `rereel.lock.json`. |
-| `storedCount` | Number of `provider.store()` calls made in this run (files not matched by SHA-256 in the previous lockfile). |
+| `storedCount` | Number of `provider.store()` calls made in this run. |
 | `templateCount` | Number of template-static items locked. |
 | `rereelSha256` | Deterministic digest of spec + lock + rewritten props + rewritten mix plan. |
 

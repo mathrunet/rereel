@@ -78,7 +78,8 @@ function printUsage(): void {
   const help = `rereel - Video-as-Code toolkit for Remotion & AI agents
 
 Usage:
-  rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>] [--template-dir <dir>]
+  rereel freeze <reel_dir> [--spec <rereel.json>] [--known-uris <paths.json>]
+                [--props <props.json>] [--mix-plan <mix_plan.json>] [--template-dir <dir>]
                 [--template-name <name>] [--template-source local|builtin|storage] [--template-uri <uri>]
                 [--composition <id>] [--width <w>] [--height <h>] [--aspect 16:9|9:16|1:1] [--fps 30]
                 [--chunk-frames 300] [--audio-mode mix_plan|remotion|none] [--provider <name>] [--storage-config <path>]
@@ -110,8 +111,23 @@ async function main(): Promise<number> {
   if (command === "freeze") {
     const reelDir = positional[0];
     if (!reelDir) throw new RereelError("freeze requires <reel_dir>", EXIT_USAGE);
-    const existingSpecPath = join(resolve(reelDir), "rereel.json");
-    const existingSpec = existsSync(existingSpecPath) ? readJsonFile<RereelSpec>(existingSpecPath) : undefined;
+    const explicitSpecPath = strFlag(flags, "spec");
+    const knownUrisPath = strFlag(flags, "known-uris");
+    if (("spec" in flags && !explicitSpecPath) || ("known-uris" in flags && !knownUrisPath)) {
+      throw new RereelError("Flags --spec and --known-uris require paths to JSON files", EXIT_USAGE);
+    }
+    const existingSpecPath = explicitSpecPath ?? join(resolve(reelDir), "rereel.json");
+    const existingSpec = explicitSpecPath || existsSync(existingSpecPath)
+      ? readJsonFile<RereelSpec>(existingSpecPath)
+      : undefined;
+    if (existingSpec !== undefined && (!existingSpec || typeof existingSpec !== "object" || Array.isArray(existingSpec))) {
+      throw new RereelError("Expected a JSON object for the rereel spec", EXIT_USAGE);
+    }
+    const knownUris = knownUrisPath ? readJsonFile<Record<string, string>>(knownUrisPath) : undefined;
+    if (knownUris !== undefined && (!knownUris || typeof knownUris !== "object" || Array.isArray(knownUris)
+      || Object.values(knownUris).some((uri) => typeof uri !== "string" || !/^[a-z][a-z0-9+.-]*:\/\/.+/i.test(uri)))) {
+      throw new RereelError("Expected a JSON object mapping local paths to existing storage URIs", EXIT_USAGE);
+    }
     const aspect = strFlag(flags, "aspect") ?? existingSpec?.video?.aspect ?? "16:9";
     const defaultSize = aspect === "9:16" ? { w: 1080, h: 1920 } : aspect === "1:1" ? { w: 1080, h: 1080 } : { w: 1920, h: 1080 };
     const templateSource = (strFlag(flags, "template-source") ?? existingSpec?.template?.source ?? "builtin") as "local" | "storage" | "builtin";
@@ -154,6 +170,7 @@ async function main(): Promise<number> {
       timingPath: strFlag(flags, "timing"),
       captionsPath: strFlag(flags, "captions"),
       chaptersPath: strFlag(flags, "chapters"),
+      knownUris,
       providerName: strFlag(flags, "provider"),
       tags: strFlag(flags, "tags"),
       keepLocalMedia: !boolFlag(flags, "no-keep-media"),

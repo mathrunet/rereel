@@ -117,6 +117,31 @@ test("Boolean flags leave positional arguments and numeric options available", (
   assert.equal(ripple.body.deltaSec, -0.5);
 });
 
+test("CLI freeze accepts an external composite spec and reuses existing asset URIs", (t) => {
+  const f = makeFixture(t);
+  const asset = join(f.dir, "intro.mp4");
+  const specInput = join(f.dir, "composite.json");
+  const uriInput = join(f.dir, "known.json");
+  const uri = "asset://existing-intro";
+  writeFileSync(asset, "intro fixture");
+  writeJsonFile(specInput, { ...f.spec, kind: "composite_merge", parts: [{ id: "intro", kind: "media", mediaPath: asset }] });
+  writeJsonFile(uriInput, { [asset]: uri });
+
+  const result = runCli([
+    "freeze", f.reelDir, "--spec", specInput, "--known-uris", uriInput,
+    "--fps", "24", "--no-keep-media", "--storage-config", f.configPath,
+  ]);
+  assert.equal(result.status, 0, JSON.stringify(result.body));
+  assert.equal(result.body.storedCount, 0);
+  const spec = readJsonFile<RereelSpec>(f.specPath);
+  assert.equal(spec.kind, "composite_merge");
+  assert.equal(spec.video.fps, 24);
+  assert.equal(spec.template, undefined);
+  const lock = readJsonFile<RereelLock>(f.lockPath);
+  assert.equal(lock.items[spec.parts![0].mediaPath!].uri, uri);
+  assert.equal(runCli(["freeze", f.reelDir, "--spec"]).status, 2);
+});
+
 test("CLI swap registers new local media and reuses locked keys without breaking the bundle", (t) => {
   const f = makeFixture(t);
   const old = join(f.dir, "old.svg");
