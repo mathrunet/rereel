@@ -11,6 +11,22 @@ import type { CustomSliceExtractor, RereelLock, SlicePreset } from "../types.js"
 import { sha256Json } from "../utils.js";
 
 const DEFAULT_PAD_FRAMES = 30;
+const TIMED_COLLECTIONS = {
+  cuts: undefined,
+  edit: "cuts",
+  overlays: "overlays",
+  scenes: "scenes",
+  dialogue: undefined,
+  images: "shots",
+  structure: "sections",
+} as const;
+type TimedCollection = keyof typeof TIMED_COLLECTIONS;
+const PRESET_COLLECTIONS: Record<Exclude<SlicePreset, "custom">, readonly TimedCollection[]> = {
+  auto: ["cuts", "edit", "overlays", "scenes", "dialogue", "images", "structure"],
+  kogatana: ["cuts", "edit", "overlays"],
+  scenes: ["scenes", "dialogue", "overlays"],
+  lyrics: ["images", "structure", "overlays"],
+};
 const MEDIA_EXT_RE = /\.(png|jpe?g|webp|gif|avif|mp4|webm|mov|m4v|mkv|wav|mp3|m4a|aac|ogg|opus|flac|ttf|otf|woff2?|svg)$/i;
 
 interface FrameWindow {
@@ -139,7 +155,7 @@ export function detectSlicePreset(props: Record<string, unknown>): SlicePreset {
   if (props.structure && typeof props.structure === "object" && props.images && typeof props.images === "object") {
     return "lyrics";
   }
-  if (Array.isArray(props.scenes)) {
+  if (Array.isArray(props.scenes) || Array.isArray((props.scenes as { scenes?: unknown } | undefined)?.scenes)) {
     return "scenes";
   }
   return "auto";
@@ -152,6 +168,7 @@ export function extractPropsSlice(
   fps: number,
   preset: SlicePreset = "auto",
   customSlices?: CustomSliceExtractor[],
+  includeAudio = false,
 ): Record<string, unknown> {
   const effectivePreset = preset === "auto" ? detectSlicePreset(props) : preset;
   const slice: Record<string, unknown> = {};
@@ -175,66 +192,32 @@ export function extractPropsSlice(
     return slice;
   }
 
-  // Copy global keys and filter known timed collections
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "cuts") {
-      slice.cuts = filterTimedArray(v, startFrame, endFrame, fps);
-    } else if (k === "edit" && v && typeof v === "object") {
-      const editObj = v as Record<string, unknown>;
-      slice.edit = {
-        ...editObj,
-        ...(Array.isArray(editObj.cuts) ? { cuts: filterTimedArray(editObj.cuts, startFrame, endFrame, fps) } : {}),
-      };
-    } else if (k === "overlays") {
-      if (Array.isArray(v)) {
-        slice.overlays = filterTimedArray(v, startFrame, endFrame, fps);
-      } else if (v && typeof v === "object" && Array.isArray((v as Record<string, unknown>).overlays)) {
-        const ovObj = v as Record<string, unknown>;
-        slice.overlays = {
-          ...ovObj,
-          overlays: filterTimedArray(ovObj.overlays, startFrame, endFrame, fps),
-        };
-      } else {
-        slice.overlays = v;
+  const collections: ReadonlySet<string> = new Set(PRESET_COLLECTIONS[effectivePreset === "custom" ? "auto" : effectivePreset]
+    ?? PRESET_COLLECTIONS.auto);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "audio" && !includeAudio) continue;
+    if (collections.has(key)) {
+      const nestedKey = TIMED_COLLECTIONS[key as TimedCollection];
+      if (Array.isArray(value)) {
+        slice[key] = filterTimedArray(value, startFrame, endFrame, fps);
+        continue;
       }
-    } else if (k === "scenes") {
-      if (Array.isArray(v)) {
-        slice.scenes = filterTimedArray(v, startFrame, endFrame, fps);
-      } else if (v && typeof v === "object" && Array.isArray((v as Record<string, unknown>).scenes)) {
-        const scObj = v as Record<string, unknown>;
-        slice.scenes = {
-          ...scObj,
-          scenes: filterTimedArray(scObj.scenes, startFrame, endFrame, fps),
-        };
-      } else {
-        slice.scenes = v;
+      if (nestedKey && value && typeof value === "object") {
+        const wrapper = value as Record<string, unknown>;
+        if (Array.isArray(wrapper[nestedKey])) {
+          slice[key] = { ...wrapper, [nestedKey]: filterTimedArray(wrapper[nestedKey], startFrame, endFrame, fps) };
+          continue;
+        }
       }
-    } else if (k === "dialogue") {
-      slice.dialogue = filterTimedArray(v, startFrame, endFrame, fps);
-    } else if (k === "hook" || k === "cta") {
-      if (v && typeof v === "object") {
-        const win = inferWindow(v as Record<string, unknown>, fps);
-        slice[k] = !win || overlaps(win.startFrame, win.endFrame, startFrame, endFrame, DEFAULT_PAD_FRAMES) ? v : null;
-      } else {
-        slice[k] = v;
-      }
-    } else if (k === "images" && v && typeof v === "object") {
-      const imgObj = v as Record<string, unknown>;
-      slice.images = {
-        ...imgObj,
-        ...(Array.isArray(imgObj.shots) ? { shots: filterTimedArray(imgObj.shots, startFrame, endFrame, fps) } : {}),
-      };
-    } else if (k === "structure" && v && typeof v === "object") {
-      const stObj = v as Record<string, unknown>;
-      slice.structure = {
-        ...stObj,
-        ...(Array.isArray(stObj.sections) ? { sections: filterTimedArray(stObj.sections, startFrame, endFrame, fps) } : {}),
-      };
-    } else if (k === "audio") {
-      // Audio is mixed externally in mix_plan mode; ignore audio changes for muted video chunks
-      continue;
+    }
+
+    if ((key === "hook" || key === "cta") && value && typeof value === "object") {
+      const window = inferWindow(value as Record<string, unknown>, fps);
+      slice[key] = !window || overlaps(window.startFrame, window.endFrame, startFrame, endFrame, DEFAULT_PAD_FRAMES)
+        ? value
+        : null;
     } else {
-      slice[k] = v;
+      slice[key] = value;
     }
   }
   return slice;
@@ -254,6 +237,7 @@ export interface SliceHashInput {
   endFrame: number;
   slicePreset?: SlicePreset;
   customSlices?: CustomSliceExtractor[];
+  includeAudio?: boolean;
 }
 
 export function computeChunkSliceHash(input: SliceHashInput): string {
@@ -264,6 +248,7 @@ export function computeChunkSliceHash(input: SliceHashInput): string {
     input.fps,
     input.slicePreset ?? "auto",
     input.customSlices,
+    input.includeAudio,
   );
   const referencedMedia = new Set<string>();
   collectMediaStrings(propsSlice, referencedMedia);
@@ -284,6 +269,7 @@ export function computeChunkSliceHash(input: SliceHashInput): string {
     imageFormat: input.imageFormat,
     jpegQuality: input.jpegQuality,
     extraArgs: input.extraArgs,
+    ...(input.includeAudio ? { includeAudio: true } : {}),
     propsSlice,
     mediaHashes,
   });

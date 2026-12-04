@@ -33,7 +33,7 @@ The default `chunkFrames: 300` (10 s at 30 fps) is a good balance. Smaller chunk
 
 ### I replaced a file in `media/` and the old one came back.
 
-`media/` is build output. `hydrate` (run by `build`) restores any file whose SHA-256 differs from the lockfile. Swap the reference and re-freeze instead. See [swap-asset](/guides/ripple-shift/#swap-asset).
+`media/` is build output. `hydrate` (run by `build`) restores any file whose SHA-256 differs from the lockfile. Use `patch swap-asset` to store the replacement and update its references. See [swap-asset](/guides/ripple-shift/#swap-asset).
 
 ### Can several reels share media?
 

@@ -10,7 +10,7 @@ Converts a Remotion working directory (a `props.json`, an optional `mix_plan.jso
 ## Synopsis
 
 ```bash
-rereel freeze <reel_dir> --props <props.json> [--mix-plan <mix_plan.json>]
+rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>]
               [--template-dir <dir>] [--template-source local|builtin|storage]
               [--template-name <name>] [--template-path <dir>] [--template-uri <uri>]
               [--template-provider <name>] [--entry <file>] [--composition <id>]
@@ -22,11 +22,11 @@ rereel freeze <reel_dir> --props <props.json> [--mix-plan <mix_plan.json>]
               [--provider <name>] [--tags <tags>] [--no-keep-media] [--storage-config <path>]
 ```
 
-`<reel_dir>` is created if it does not exist. Running `freeze` again on an existing bundle is supported: values already present in `<reel_dir>/rereel.json` are used as defaults (see the caution below for which fields survive).
+`<reel_dir>` is created if it does not exist. Running `freeze` again on an existing bundle is supported: existing spec fields and custom file names are carried forward.
 
 ## What it does
 
-1. **Builds the spec.** Each `rereel.json` field is resolved as *flag → value in an existing `<reel_dir>/rereel.json` → built-in default*. `propsFile`, `mixPlanFile`, and `lockFile` are set to `props.json`, `mix_plan.json`, and `rereel.lock.json`.
+1. **Builds the spec.** Each `rereel.json` field is resolved as *flag → value in an existing `<reel_dir>/rereel.json` → built-in default*. `propsFile`, `mixPlanFile`, and `lockFile` default to `props.json`, `mix_plan.json`, and `rereel.lock.json` on new bundles.
 2. **Indexes the existing lockfile** (if any) by SHA-256 so unchanged files are never uploaded twice.
 3. **Builds the search bases** used to resolve relative paths, in order: `<reel_dir>`, the directory of `--props`, the directory of `--mix-plan`, `<template-dir>/public`, `<template-dir>`.
 4. **Walks `props.json`** recursively. Values under keys named `output`, `layoutReport`, or `log` are skipped. Every other string that ends in a media extension and is not an `http(s)://` or `data:` URL is treated as a media reference:
@@ -37,8 +37,8 @@ rereel freeze <reel_dir> --props <props.json> [--mix-plan <mix_plan.json>]
    - **Otherwise:** the file is stored with the storage provider (`--provider`, or the config's `defaultProvider`), keyed as `media/<slug>_<sha256[0:8]><ext>` (the slug is the file stem with characters outside `A-Za-z0-9_-` replaced by `_`, max 40 chars). Images, video, and audio are probed with `ffprobe` for `durationSec`, `width`, `height`, `fps`, and `vfr`. Probe failures are ignored.
    - Unless `--no-keep-media` is set, the file is copied (copy-on-write clone where supported) to `<reel_dir>/<key>`.
    - The string in `props.json` is replaced with the lock key.
-5. **Writes** the rewritten props to `<reel_dir>/props.json`.
-6. **Rewrites `mix_plan.json`** the same way if `--mix-plan` is given **and the file exists**. A missing mix plan is silently ignored.
+5. **Uses the bundle's props file** as the source when `--props` is omitted and that file exists. Rewritten props are written to the name set by `propsFile`.
+6. **Rewrites `mix_plan.json`** the same way using `--mix-plan` or the existing bundle mix plan, if any.
 7. **Locks `parts[].mediaPath`** for `kind: "media"` parts (composite bundles).
 8. **Copies** `--timing`, `--captions`, and `--chapters` verbatim to `timing.json`, `captions.srt`, and `chapters.json` (if the source exists) and records them in `timingFile`, `captionsFile`, `chaptersFile`.
 9. **Writes `rereel.lock.json`** with items sorted by key. The lockfile is rebuilt from scratch, so items no longer referenced are dropped.
@@ -46,17 +46,15 @@ rereel freeze <reel_dir> --props <props.json> [--mix-plan <mix_plan.json>]
 
 Recognized media extensions: `png jpg jpeg webp gif avif mp4 webm mov m4v mkv wav mp3 m4a aac ogg opus flac ttf otf woff woff2 svg` (case-insensitive).
 
-:::caution[Fields not preserved on re-freeze]
-The CLI rebuilds `rereel.json` from a fixed set of fields: `kind`, `template.*`, `video.width/height/aspect/fps/chunkFrames`, `slicePreset`, and `audioMode`. Other fields in an existing `rereel.json`, such as `customSlices`, `parts`, `video.imageFormat`, `video.jpegQuality`, `video.concurrency`, `video.remotionArgs`, and custom `propsFile`/`lockFile` names, are **not** carried over by the CLI. `timingFile`, `captionsFile`, and `chaptersFile` are only written when the matching flag is passed again. Re-add these fields after freezing, or use [`freezeReel()`](/reference/api/#freezereel) with a full spec.
-:::
+A re-freeze preserves `customSlices`, `parts`, render settings, and the existing paths of auxiliary files. Referenced lock entries are retained even when their media has not been hydrated.
 
 ## Options
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `<reel_dir>` | path (positional) | — (required) | Output bundle directory. |
-| `--props` | path | — | Source `props.json`. Shown as required in the usage text, but the code accepts its absence (no `props.json` is written). Fails with exit `2` if given and missing. |
-| `--mix-plan` | path | — | Source `mix_plan.json`. Ignored if the file does not exist. |
+| `--props` | path | — | Source props JSON. Defaults to the bundle's props file if it exists. An explicit missing path exits with code `2`. |
+| `--mix-plan` | path | — | Source mix plan. Uses the bundle's mix plan if the option is omitted or the source is absent. |
 | `--template-dir` | path | — | Local Remotion template directory. Used only to **resolve** relative media paths and detect template-static assets. It is **not** recorded in `rereel.json`; use `--template-source local --template-path` for that. |
 | `--kind` | `remotion_single` \| `remotion_chapter` \| `composite_merge` | `remotion_single` | Bundle kind. |
 | `--template-source` | `local` \| `builtin` \| `storage` | `builtin` | `template.source`. |

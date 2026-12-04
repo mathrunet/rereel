@@ -10,11 +10,13 @@ import { hydrateReel } from "./bundle/hydrate.js";
 import { validateReel } from "./bundle/validate.js";
 import { cutRetakesAndSilence } from "./cut/retakeSilence.js";
 import { inspectReel } from "./edit/inspect.js";
-import { rippleShiftReel, swapLockedAsset, trimNarrationSegment } from "./edit/patcher.js";
+import { rippleShiftReel, swapBundleAsset, trimNarrationSegment } from "./edit/patcher.js";
 import { buildReel } from "./render/builder.js";
 import { StorageRegistry, loadStorageConfig } from "./storage/provider.js";
 import type { RereelSpec, SlicePreset } from "./types.js";
 import { EXIT_FAIL, EXIT_OK, EXIT_USAGE, RereelError, readJsonFile, writeJsonFile } from "./utils.js";
+
+const BOOLEAN_FLAGS = new Set(["offline", "check-media", "no-keep-media"]);
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Record<string, string | boolean | string[]> } {
   const positional: string[] = [];
@@ -33,6 +35,10 @@ function parseArgs(argv: string[]): { positional: string[]; flags: Record<string
       continue;
     }
     const k = arg.slice(2);
+    if (BOOLEAN_FLAGS.has(k)) {
+      flags[k] = true;
+      continue;
+    }
     const next = argv[i + 1];
     if (next !== undefined && !next.startsWith("--")) {
       if (k in flags) {
@@ -72,7 +78,7 @@ function printUsage(): void {
   const help = `rereel - Video-as-Code toolkit for Remotion & AI agents
 
 Usage:
-  rereel freeze <reel_dir> --props <props.json> [--mix-plan <mix_plan.json>] [--template-dir <dir>]
+  rereel freeze <reel_dir> [--props <props.json>] [--mix-plan <mix_plan.json>] [--template-dir <dir>]
                 [--template-name <name>] [--template-source local|builtin|storage] [--template-uri <uri>]
                 [--composition <id>] [--width <w>] [--height <h>] [--aspect 16:9|9:16|1:1] [--fps 30]
                 [--chunk-frames 300] [--audio-mode mix_plan|remotion|none] [--provider <name>] [--storage-config <path>]
@@ -84,7 +90,7 @@ Usage:
                      [--silence-db -40] [--min-silence-sec 0.45] [--keep-gap-sec 0.14] [--target-sec <sec>]
   rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
   rereel patch <reel_dir> trim-segment --id <seg_id> [--src-start-sec <sec>] [--duration-sec <sec>] [--start-sec <sec>] [--gain-db <db>]
-  rereel patch <reel_dir> swap-asset --old <ref> --new <ref>
+  rereel patch <reel_dir> swap-asset --old <ref> --new <ref_or_file> [--provider <name>] [--storage-config <path>]
 `;
   process.stderr.write(help);
 }
@@ -106,13 +112,15 @@ async function main(): Promise<number> {
     if (!reelDir) throw new RereelError("freeze requires <reel_dir>", EXIT_USAGE);
     const existingSpecPath = join(resolve(reelDir), "rereel.json");
     const existingSpec = existsSync(existingSpecPath) ? readJsonFile<RereelSpec>(existingSpecPath) : undefined;
-    const aspect = strFlag(flags, "aspect") ?? existingSpec?.video.aspect ?? "16:9";
+    const aspect = strFlag(flags, "aspect") ?? existingSpec?.video?.aspect ?? "16:9";
     const defaultSize = aspect === "9:16" ? { w: 1080, h: 1920 } : aspect === "1:1" ? { w: 1080, h: 1080 } : { w: 1920, h: 1080 };
     const templateSource = (strFlag(flags, "template-source") ?? existingSpec?.template?.source ?? "builtin") as "local" | "storage" | "builtin";
     const spec: RereelSpec = {
+      ...existingSpec,
       schemaVersion: 1,
       kind: (strFlag(flags, "kind") ?? existingSpec?.kind ?? "remotion_single") as RereelSpec["kind"],
       template: {
+        ...existingSpec?.template,
         source: templateSource,
         name: strFlag(flags, "template-name") ?? existingSpec?.template?.name ?? "basic",
         path: strFlag(flags, "template-path") ?? existingSpec?.template?.path,
@@ -122,15 +130,20 @@ async function main(): Promise<number> {
         composition: strFlag(flags, "composition") ?? existingSpec?.template?.composition ?? "Main",
       },
       video: {
-        width: numFlag(flags, "width") ?? existingSpec?.video.width ?? defaultSize.w,
-        height: numFlag(flags, "height") ?? existingSpec?.video.height ?? defaultSize.h,
+        ...existingSpec?.video,
+        width: numFlag(flags, "width") ?? existingSpec?.video?.width ?? defaultSize.w,
+        height: numFlag(flags, "height") ?? existingSpec?.video?.height ?? defaultSize.h,
         aspect,
-        fps: numFlag(flags, "fps") ?? existingSpec?.video.fps ?? 30,
-        chunkFrames: numFlag(flags, "chunk-frames") ?? existingSpec?.video.chunkFrames ?? 300,
+        fps: numFlag(flags, "fps") ?? existingSpec?.video?.fps ?? 30,
+        chunkFrames: numFlag(flags, "chunk-frames") ?? existingSpec?.video?.chunkFrames ?? 300,
       },
       slicePreset: (strFlag(flags, "slice-preset") ?? existingSpec?.slicePreset ?? "auto") as SlicePreset,
       audioMode: (strFlag(flags, "audio-mode") ?? existingSpec?.audioMode ?? "mix_plan") as RereelSpec["audioMode"],
     };
+    if (existingSpec && !existingSpec.template && !["template-source", "template-name", "template-path", "template-uri",
+      "template-provider", "entry", "composition"].some((name) => strFlag(flags, name) !== undefined)) {
+      delete spec.template;
+    }
 
     const res = await freezeReel({
       reelDir,
@@ -244,7 +257,7 @@ async function main(): Promise<number> {
       const oldRef = strFlag(flags, "old");
       const newRef = strFlag(flags, "new");
       if (!oldRef || !newRef) throw new RereelError("swap-asset requires --old and --new", EXIT_USAGE);
-      const res = swapLockedAsset(reelDir, oldRef, newRef);
+      const res = await swapBundleAsset(reelDir, oldRef, newRef, storage, strFlag(flags, "provider"));
       process.stdout.write(JSON.stringify(res) + "\n");
       return EXIT_OK;
     }

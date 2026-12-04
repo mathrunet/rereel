@@ -43,13 +43,11 @@ import { Steps, Aside, Tabs, TabItem } from "@astrojs/starlight/components";
        ```
      </TabItem>
      <TabItem label="Swap media">
-       Do not overwrite a file in `media/`. The next hydrate sees the SHA-256 mismatch and restores the locked version. Put the new file inside the reel directory (here `reels/ep01/incoming/`), point the reference at it, and re-freeze in place:
+       Place the replacement in `reels/ep01/incoming/` and pass its path to `swap-asset`. The command stores the file and locks its SHA-256 before replacing the reference:
 
        ```bash
        npx @mathrunet/rereel patch reels/ep01 swap-asset \
          --old media/bg_s003_3fa9c2d1.png --new incoming/bg_s003_v2.png
-       npx @mathrunet/rereel freeze reels/ep01 --props reels/ep01/props.json \
-         --mix-plan reels/ep01/mix_plan.json --template-dir remotion
        ```
 
        Only chunks that show that image re-render, because their `mediaHashes` change. See [Ripple shift, trim and swap](/guides/ripple-shift/#swap-asset).

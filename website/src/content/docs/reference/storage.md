@@ -97,8 +97,8 @@ S3-compatible object storage (AWS S3, Cloudflare R2, Google Cloud Storage XML AP
 | --- | --- | --- | --- |
 | `type` | `"s3"` | — | |
 | `bucket` | string | — (required) | Bucket for uploads. Missing → exit `2` when the provider is first used. |
-| `endpoint` | string | `https://s3.<region>.amazonaws.com` (`us-east-1` if region is `auto`) | Service endpoint. Trailing slashes are removed. |
-| `region` | string | `auto` | SigV4 signing region. |
+| `endpoint` | string | `https://s3.<region>.amazonaws.com` | Service endpoint. Trailing slashes are removed. |
+| `region` | string | `us-east-1` for AWS, `auto` for a custom endpoint | SigV4 signing region. A regional AWS endpoint supplies its region if omitted. |
 | `prefix` | string | `rereel` | Key prefix (leading/trailing slashes trimmed). |
 | `accessKeyEnv` | string | `AWS_ACCESS_KEY_ID` | **Name** of the env var holding the access key. |
 | `secretKeyEnv` | string | `AWS_SECRET_ACCESS_KEY` | **Name** of the env var holding the secret key. |
@@ -108,9 +108,7 @@ S3-compatible object storage (AWS S3, Cloudflare R2, Google Cloud Storage XML AP
 - **Resolve:** parses `s3://<bucket>/<key>` (anything else → exit `2`) and `GET`s `<endpoint>/<bucket>/<key>`. The bucket comes from the URI, the endpoint and credentials from the provider config.
 - Credentials are read at request time. Missing env vars → exit `2`. Non-2xx responses → exit `4`.
 
-:::caution[AWS S3]
-With the default `region: "auto"`, requests go to the `us-east-1` endpoint but are signed with region `auto`, which AWS S3 is likely to reject. Set `region` explicitly (e.g. `"us-east-1"`) for AWS.
-:::
+Set the bucket's `region` explicitly when using AWS S3 outside `us-east-1`. For R2 and other compatible endpoints that expect it, use `auto`.
 
 **Cloudflare R2**
 

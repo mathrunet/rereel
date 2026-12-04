@@ -73,7 +73,7 @@ Put timed content in one of the sliced collections and give each item explicit `
 
 ### Slice presets
 
-`rereel.json` `slicePreset` is `auto` (default), `kogatana`, `scenes`, `lyrics` or `custom`. In the current implementation, every preset except `custom` uses the same slicing rules from the table above. `auto` detects a preset name from the props shape, but that does not change the rules.
+`rereel.json` `slicePreset` is `auto` (default), `kogatana`, `scenes`, `lyrics` or `custom`. `auto` chooses a preset from the props shape. Kogatana uses cuts and overlays, scenes uses scenes, dialogue, and overlays, and lyrics uses shots, song sections, and overlays. Each named preset also slices the hook and CTA. The generic fallback recognizes all standard collections. See [slice presets](/reference/files/#slice-presets).
 
 `custom` uses `customSlices` instead:
 

@@ -356,6 +356,7 @@ export async function buildReel(options: BuildReelOptions): Promise<BuildReelRes
       endFrame: end,
       slicePreset: spec.slicePreset,
       customSlices: spec.customSlices,
+      includeAudio: spec.audioMode === "remotion",
     });
 
     const prev = manifest.chunks[chunkName];

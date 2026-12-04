@@ -4,6 +4,9 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createMediaLocker } from "../bundle/mediaLock.js";
+import { bundleJson, snapshotBundleFiles, writeBundleFiles } from "../bundle/writeBundleFiles.js";
+import type { StorageRegistry } from "../storage/provider.js";
 import type { MixPlan, RereelLock, RereelSpec } from "../types.js";
 import { EXIT_USAGE, RereelError, formatSrt, parseSrt, readJsonFile, writeJsonFile } from "../utils.js";
 
@@ -139,48 +142,102 @@ export function trimNarrationSegment(
   return { status: "patched", segmentId };
 }
 
+function readAssetReferences(reelDir: string) {
+  const specPath = join(reelDir, "rereel.json");
+  const spec = readJsonFile<RereelSpec>(specPath);
+  const propsPath = join(reelDir, spec.propsFile ?? "props.json");
+  const mixPath = join(reelDir, spec.mixPlanFile ?? "mix_plan.json");
+  const files = new Map<string, unknown>();
+  for (const path of [propsPath, mixPath]) {
+    if (existsSync(path)) files.set(path, readJsonFile<unknown>(path));
+  }
+  const lockPath = join(reelDir, spec.lockFile ?? "rereel.lock.json");
+  const lock = existsSync(lockPath)
+    ? readJsonFile<RereelLock>(lockPath)
+    : { schemaVersion: 1 as const, items: {} };
+  return { specPath, spec, files, lockPath, lock, paths: [specPath, propsPath, mixPath, lockPath] };
+}
+
+function editAssetReferences(
+  bundle: ReturnType<typeof readAssetReferences>,
+  oldRef: string,
+  newRef: string,
+) {
+  let replacements = 0;
+  const replaceInTree = (node: unknown): unknown => {
+    if (typeof node === "string" && node === oldRef) {
+      replacements++;
+      return newRef;
+    }
+    if (Array.isArray(node)) return node.map(replaceInTree);
+    if (node && typeof node === "object") {
+      return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, replaceInTree(value)]));
+    }
+    return node;
+  };
+
+  const files = new Map<string, string>();
+  for (const [path, data] of bundle.files) {
+    const before = replacements;
+    const updated = replaceInTree(data);
+    if (replacements !== before && newRef !== oldRef) files.set(path, bundleJson(updated));
+  }
+  const beforeParts = replacements;
+  const parts = bundle.spec.parts?.map((part) => {
+    if (part.kind !== "media" || part.mediaPath !== oldRef) return part;
+    replacements++;
+    return { ...part, mediaPath: newRef };
+  });
+  if (replacements !== beforeParts && newRef !== oldRef) {
+    files.set(bundle.specPath, bundleJson({ ...bundle.spec, parts }));
+  }
+  return { replacements, files };
+}
+
+function commitAssetSwap(
+  bundle: ReturnType<typeof readAssetReferences>,
+  oldRef: string,
+  newRef: string,
+  newEntry?: RereelLock["items"][string],
+): { status: "patched"; replacements: number } {
+  const { replacements, files } = editAssetReferences(bundle, oldRef, newRef);
+  if (newEntry) {
+    const items = { ...bundle.lock.items, [newRef]: newEntry };
+    // 参照を書き換える間も、新旧どちらのキーでも素材を解決できるようにする。
+    writeBundleFiles(new Map([[bundle.lockPath, bundleJson({ ...bundle.lock, items })], ...files]));
+  } else {
+    writeBundleFiles(files);
+  }
+  return { status: "patched", replacements };
+}
+
 export function swapLockedAsset(
   reelDirInput: string,
   oldRef: string,
   newRef: string,
   newEntry?: RereelLock["items"][string],
 ): { status: "patched"; replacements: number } {
+  return commitAssetSwap(readAssetReferences(resolve(reelDirInput)), oldRef, newRef, newEntry);
+}
+
+export async function swapBundleAsset(
+  reelDirInput: string,
+  oldRef: string,
+  newRef: string,
+  storage: StorageRegistry,
+  providerName?: string,
+): Promise<{ status: "patched"; replacements: number }> {
   const reelDir = resolve(reelDirInput);
-  const spec = readJsonFile<RereelSpec>(join(reelDir, "rereel.json"));
-  let replacements = 0;
+  const bundle = readAssetReferences(reelDir);
+  const { replacements } = editAssetReferences(bundle, oldRef, oldRef);
+  if (!replacements || oldRef === newRef) return { status: "patched", replacements };
+  if (Object.hasOwn(bundle.lock.items, newRef)) return commitAssetSwap(bundle, oldRef, newRef);
 
-  const replaceInTree = (node: unknown): unknown => {
-    if (typeof node === "string") {
-      if (node === oldRef) {
-        replacements++;
-        return newRef;
-      }
-      return node;
-    }
-    if (Array.isArray(node)) return node.map(replaceInTree);
-    if (node && typeof node === "object") {
-      const out: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-        out[k] = replaceInTree(v);
-      }
-      return out;
-    }
-    return node;
-  };
-
-  const propsPath = join(reelDir, spec.propsFile ?? "props.json");
-  if (existsSync(propsPath)) {
-    writeJsonFile(propsPath, replaceInTree(readJsonFile<unknown>(propsPath)));
+  const snapshot = snapshotBundleFiles(bundle.paths);
+  const media = createMediaLocker({ reelDir, existingLock: bundle.lock, searchBases: [reelDir, process.cwd()], storage, providerName });
+  const lockedRef = await media.lockFile(newRef, true);
+  if (!snapshot.isCurrent()) {
+    throw new RereelError("Bundle changed while storing the replacement asset. Retry the swap.", EXIT_USAGE);
   }
-  const mixPath = join(reelDir, spec.mixPlanFile ?? "mix_plan.json");
-  if (existsSync(mixPath)) {
-    writeJsonFile(mixPath, replaceInTree(readJsonFile<unknown>(mixPath)));
-  }
-  if (newEntry) {
-    const lockPath = join(reelDir, spec.lockFile ?? "rereel.lock.json");
-    const lock = existsSync(lockPath) ? readJsonFile<RereelLock>(lockPath) : { schemaVersion: 1 as const, items: {} };
-    lock.items[newRef] = newEntry;
-    writeJsonFile(lockPath, lock);
-  }
-  return { status: "patched", replacements };
+  return commitAssetSwap(bundle, oldRef, lockedRef, media.items[lockedRef]);
 }

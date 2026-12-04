@@ -115,13 +115,7 @@ These flags are accepted by the parser but not listed in `--help`:
 
 Any flag you omit falls back to the value in an existing `rereel.json`, then to the default.
 
-<Aside type="caution" title="Re-freezing rewrites rereel.json">
-freeze carries over only the fields that have flags: `kind`, `template.*`, `video.width/height/aspect/fps/chunkFrames`, `slicePreset` and `audioMode`. Fields you added by hand, such as `video.imageFormat`, `jpegQuality`, `concurrency`, `remotionArgs`, `customSlices` and `parts`, are **dropped** when freeze runs again. `timingFile`, `captionsFile` and `chaptersFile` are dropped too unless you pass `--timing`/`--captions`/`--chapters` again. Re-add them after a re-freeze, and review `git diff rereel.json`.
-</Aside>
-
-<Aside type="caution" title="Boolean flags and positional arguments">
-The argument parser treats the word after any `--flag` as that flag's value unless it starts with `--`. Put boolean flags (`--no-keep-media`, `--offline`, `--check-media`) **after** the reel directory, e.g. `rereel validate reels/ep01 --check-media`, not `rereel validate --check-media reels/ep01`.
-</Aside>
+Re-freezing keeps existing settings and custom file names, including `customSlices`, `parts`, and `video.remotionArgs`. Omit `--props` and `--mix-plan` to use the files already in the bundle. Existing media lock entries remain usable even when `media/` is absent.
 
 ## Storing in a shared bucket
 

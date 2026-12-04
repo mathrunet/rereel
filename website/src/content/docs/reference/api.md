@@ -102,7 +102,7 @@ interface FreezeResult {
 }
 ```
 
-The `spec` is written as given (only `schemaVersion`, `propsFile`, `mixPlanFile`, `lockFile` are filled in). Unlike the CLI, this preserves fields such as `customSlices`, `parts`, and `video.remotionArgs`. `knownUris` (keys resolved to absolute paths) skips `provider.store()` for files that already have a URI. Behaviour: [`rereel freeze`](/reference/cli/freeze/#what-it-does).
+The `spec` is written as given (only `schemaVersion`, `propsFile`, `mixPlanFile`, `lockFile` are filled in). Like the CLI, this preserves fields such as `customSlices`, `parts`, and `video.remotionArgs`. `knownUris` (keys resolved to absolute paths) skips `provider.store()` for files that already have a URI. Behaviour: [`rereel freeze`](/reference/cli/freeze/#what-it-does).
 
 ### hydrateReel
 
@@ -255,7 +255,7 @@ function swapLockedAsset(
 ): { status: "patched"; replacements: number };
 ```
 
-`swapLockedAsset` additionally writes `newEntry` into the lockfile under `newRef` when provided (the CLI never passes it). The old entry is not removed. Behaviour: [`rereel patch`](/reference/cli/patch/).
+`swapLockedAsset` additionally writes `newEntry` into the lockfile under `newRef` when provided. The synchronous API also updates matching composite parts. The CLI can register a local file through the configured storage provider before updating references. The old entry is kept for undo. Behaviour: [`rereel patch`](/reference/cli/patch/).
 
 ---
 

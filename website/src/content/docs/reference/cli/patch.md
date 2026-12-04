@@ -13,7 +13,7 @@ sidebar:
 rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
 rereel patch <reel_dir> trim-segment --id <seg_id> [--src-start-sec <sec>] [--duration-sec <sec>]
                                      [--start-sec <sec>] [--gain-db <db>]
-rereel patch <reel_dir> swap-asset --old <ref> --new <ref>
+rereel patch <reel_dir> swap-asset --old <ref> --new <ref_or_file> [--provider <name>]
 ```
 
 All operations read `<reel_dir>/rereel.json` first (exit `2` if missing) to find the file names (`propsFile`, `mixPlanFile`, `timingFile`, `captionsFile`, `lockFile`) and `video.fps` (default `30`).
@@ -120,18 +120,18 @@ rereel patch ./reels/ep01 trim-segment --id seg_004 --src-start-sec 18.42 --dura
 
 ## swap-asset
 
-Replaces every string **exactly equal** to `--old` with `--new` in `props.json` and `mix_plan.json` (when present). Replacement happens anywhere in the tree, including non-media fields and keys such as `output`.
+Replaces strings that exactly match `--old` in props and the mix plan, plus matching `parts[].mediaPath` references in composite reels.
 
-:::caution
-The CLI does **not** update `rereel.lock.json` and does not touch `rereel.json` `parts`. `--new` must already be a lock key, exist on disk under `<reel_dir>`, or be locked by a later [`freeze`](/reference/cli/freeze/). Otherwise [`validate`](/reference/cli/validate/) reports `UNLOCKED_ASSET`. The [`swapLockedAsset()`](/reference/api/#patch-operations) API accepts an optional lock entry to add at the same time.
-:::
+If `--new` is already a lock key, the command reuses it directly. For a local file, it searches relative to the reel directory and then the working directory. It hashes and stores the file through the configured provider, adds the lock entry, and writes the new reference. The old lock entry stays available for undo; a subsequent [freeze](/reference/cli/freeze/) drops unused entries. A missing replacement or failed storage operation leaves the bundle JSON unchanged.
 
 ### Options
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--old` | string | — (required) | Exact reference to replace (e.g. `media/bg_1a2b3c4d.png`). |
-| `--new` | string | — (required) | Replacement reference. |
+| `--new` | string | — (required) | Existing lock key or local file path. |
+| `--provider` | string | Configured default | Provider used to store a new file. |
+| `--storage-config` | path | [Lookup rules](/reference/storage/#configuration-lookup) | Storage configuration file. |
 
 ### Output
 
@@ -139,7 +139,7 @@ The CLI does **not** update `rereel.lock.json` and does not touch `rereel.json` 
 { "status": "patched", "replacements": 3 }
 ```
 
-`replacements` is the total number of replaced strings across both files. `0` is not an error.
+`replacements` is the total number of replaced strings across props, the mix plan, and composite parts. `0` is not an error.
 
 ### Example
 

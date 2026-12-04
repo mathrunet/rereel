@@ -32,8 +32,13 @@ export class S3CompatibleStorageProvider implements StorageProvider {
       throw new RereelError(`Storage provider "${name}" requires "bucket"`, EXIT_USAGE);
     }
     this.bucket = cfg.bucket;
-    this.region = cfg.region ?? "auto";
-    this.endpoint = (cfg.endpoint ?? `https://s3.${this.region === "auto" ? "us-east-1" : this.region}.amazonaws.com`).replace(/\/+$/, "");
+    const endpoint = cfg.endpoint?.replace(/\/+$/, "");
+    const awsEndpoint = endpoint && new URL(endpoint).hostname.match(
+      /^s3(?:-fips)?(?:\.dualstack)?(?:[.-]([a-z]{2}(?:-[a-z0-9]+)+-\d+))?\.amazonaws\.com(?:\.cn)?$/,
+    );
+    const explicitRegion = cfg.region === "auto" ? undefined : cfg.region;
+    this.region = explicitRegion ?? (endpoint && !awsEndpoint ? "auto" : awsEndpoint?.[1] || "us-east-1");
+    this.endpoint = endpoint || `https://s3.${this.region}.amazonaws.com`;
     this.prefix = (cfg.prefix ?? "rereel").replace(/^\/+|\/+$/g, "");
     this.accessKeyEnv = cfg.accessKeyEnv ?? "AWS_ACCESS_KEY_ID";
     this.secretKeyEnv = cfg.secretKeyEnv ?? "AWS_SECRET_ACCESS_KEY";

@@ -93,14 +93,13 @@ npx @mathrunet/rereel patch reels/ep01 swap-asset \
 {"status":"patched","replacements":2}
 ```
 
-`swap-asset` does not touch `rereel.lock.json`, `timing.json` or `captions.srt`. When the new reference is a fresh file, re-run `freeze` on the reel so the file is hashed, stored and locked, and the reference rewritten to `media/...`:
+Pass an existing lock key to reuse it, or a local file path to hash and store it automatically:
 
 ```bash
-npx @mathrunet/rereel freeze reels/ep01 --props reels/ep01/props.json --mix-plan reels/ep01/mix_plan.json
-npx @mathrunet/rereel validate reels/ep01
+rereel patch reels/ep01 swap-asset --old media/bg_1a2b3c4d.png --new ./work/bg_v2.png
 ```
 
-Swapping to a reference that is already in the lockfile needs no re-freeze.
+The command updates the lockfile for fresh media and keeps the original entry available for undo. See the [command reference](/reference/cli/patch/#swap-asset).
 
 ## Recommended sequence
 

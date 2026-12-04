@@ -158,11 +158,13 @@ An item with window `[s, e]` (in frames) belongs to chunk `[S, E]` when `s <= E 
 
 | Preset | Behaviour |
 | --- | --- |
-| `auto` | Detects a preset name: `kogatana` if `props.cuts` or `props.edit.cuts` is an array, `lyrics` if `props.structure` and `props.images` are objects, `scenes` if `props.scenes` is an array, else `auto`. Then applies the **generic extractor** below. |
-| `kogatana`, `scenes`, `lyrics` | Apply the **generic extractor**. In the current implementation these names select no preset-specific logic, so they behave identically to `auto`. |
+| `auto` | Tries `kogatana` for `cuts` or `edit.cuts`, `lyrics` for `structure` and `images`, then `scenes` for `scenes` or `scenes.scenes`. Falls back to the generic extractor. |
+| `kogatana` | Filters `cuts`, `edit.cuts`, and `overlays`. |
+| `scenes` | Filters `scenes`, `dialogue`, and `overlays`. |
+| `lyrics` | Filters `images.shots`, `structure.sections`, and `overlays`. |
 | `custom` | With a non-empty `customSlices`: every top-level key **except** the root key of each `arrayPath` is included verbatim, and each extractor's array is filtered by its own keys. Items without a detectable window are always included. Without `customSlices`, it falls back to the generic extractor. |
 
-**Generic extractor**, applied to each top-level key of `props.json`:
+The three named presets also filter `hook` and `cta`. All other props are kept whole, including additional fields in objects that wrap a timed collection. The generic extractor applies all the filters below:
 
 | Key | Included in slice |
 | --- | --- |
@@ -174,7 +176,7 @@ An item with window `[s, e]` (in frames) belongs to chunk `[S, E]` when `s <= E 
 | `hook`, `cta` | The whole object if it overlaps (or has no window), otherwise `null` |
 | `images` | All keys, with `images.shots` filtered |
 | `structure` | All keys, with `structure.sections` filtered |
-| `audio` | **Excluded** (audio is mixed outside Remotion) |
+| `audio` | Included when the build uses `audioMode: "remotion"`; otherwise excluded by the generic and named presets. |
 | any other key | Included verbatim, so a change invalidates **every** chunk |
 
 **Item window inference** (generic extractor), first match wins:

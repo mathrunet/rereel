@@ -61,6 +61,16 @@ npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 
 > `--template-path` is resolved relative to the reel directory. See the [full documentation](https://rereel.mathru.net) for every command and file format.
 
+Try the included 10-second reel from a repository checkout:
+
+```bash
+npm ci
+npm run build
+node dist/cli.js build examples/minimal-short
+```
+
+The example uses its own Remotion template and writes `examples/minimal-short/build/output.mp4`. Change `hook.text` in the example's `props.json` and run the build again to render the first chunk and reuse the second.
+
 ## Non-Destructive Silence & Retake Cutting
 
 ```bash

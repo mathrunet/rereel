@@ -55,15 +55,11 @@ The parser is intentionally minimal. Knowing its rules avoids surprises:
 
 - Tokens that do not start with `--` are positional arguments (e.g. `<reel_dir>`, the `patch` operation name).
 - `--key=value` sets `key` to `value`.
-- `--key value` consumes the **next token as the value if it does not start with `--`**. Otherwise the flag is set to `true`.
+- Value options written as `--key value` consume the next token if it does not start with `--`.
 - Negative numbers work as values (`--delta-sec -0.5`, `--silence-db -40`) because they start with a single `-`.
 - If a flag is repeated with values, the **last** value wins.
 - Numeric flags are parsed with `Number()`; a non-finite value fails with exit code `2` (`Flag --<key> must be a number: <value>`).
-- Boolean flags (`--offline`, `--check-media`, `--no-keep-media`) are true when present as `--flag` or `--flag=true`.
-
-:::caution
-Because a bare flag consumes the following non-`--` token, place boolean flags **after** positional arguments or use the `=true` form. For example `rereel hydrate --offline ./reel` treats `./reel` as the value of `--offline` and fails with `hydrate requires <reel_dir>`. Write `rereel hydrate ./reel --offline` instead.
-:::
+- Boolean flags (`--offline`, `--check-media`, `--no-keep-media`) accept `--flag`, `--flag=true`, or `--flag=false`. They can appear before or after positional arguments.
 
 ## Environment variables
 

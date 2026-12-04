@@ -17,4 +17,5 @@ export * from "./render/builder.js";
 export * from "./audio/audioCompiler.js";
 export * from "./cut/retakeSilence.js";
 export * from "./edit/inspect.js";
-export * from "./edit/patcher.js";
+export { rippleShiftReel, swapLockedAsset, trimNarrationSegment } from "./edit/patcher.js";
+export type { RippleShiftOptions } from "./edit/patcher.js";
