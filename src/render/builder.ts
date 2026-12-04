@@ -329,6 +329,7 @@ export async function buildReel(options: BuildReelOptions): Promise<BuildReelRes
       prev &&
         prev.key === sliceKey &&
         existsSync(chunkPath) &&
+        sha256File(chunkPath) === prev.sha256 &&
         countVideoFrames(chunkPath) === expectedFrames,
     );
 

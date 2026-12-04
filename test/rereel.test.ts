@@ -318,6 +318,16 @@ test("sliceHash invalidates ONLY the edited chunk during incremental build + aud
     assert.ok(build2.chunksReused >= 1, `Expected at least 1 reused chunk, got ${build2.chunksReused}`);
     assert.ok(build2.chunksRendered < 3, `Expected partial rebuild, got ${build2.chunksRendered}/3`);
     assert.equal(countVideoFrames(build2.outPath), 90);
+
+    const replacedChunk = join(reelDir, "build", "chunks", "00000-00029.mp4");
+    const originalChunkSha = sha256File(replacedChunk);
+    makeSolidChunkMp4(replacedChunk, 30, 30, "red");
+    assert.notEqual(sha256File(replacedChunk), originalChunkSha);
+
+    const repaired = await buildReel({ reelDir, storage, renderChunkFn: fakeRender });
+    assert.equal(repaired.chunksRendered, 1);
+    assert.equal(repaired.chunksReused, 2);
+    assert.equal(sha256File(replacedChunk), originalChunkSha);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
