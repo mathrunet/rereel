@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-05)
+
+Adds single-frame previews and beat sync.
 
 ### Features
 
