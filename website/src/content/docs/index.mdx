@@ -99,8 +99,8 @@ The [Quick Start](/getting-started/quick-start/) walks through this end to end.
   <Card title="One JSON line per command" icon="seti:json">
     Every command prints exactly one JSON object to stdout, including errors (`{"status":"error","code":2,...}`), with [stable exit codes](/reference/exit-codes/). Agents parse results without scraping logs.
   </Card>
-  <Card title="Bundled agent skill" icon="open-book">
-    The package ships `skills/rereel/SKILL.md`. Drop it into `.claude/skills/rereel/` (or your agent's equivalent) and the agent learns the workflow: inspect, edit JSON, validate, build.
+  <Card title="One-line agent skill" icon="open-book">
+    `/plugin install rereel --marketplace mathrunet/rereel` in Claude Code, or `npx skills add mathrunet/rereel` for Codex, Cursor and others. The agent learns the workflow: inspect, edit JSON, validate, build. [Set it up](/guides/ai-agents/).
   </Card>
   <Card title="Surgical edits" icon="pencil">
     `inspect` returns a compact timeline. `patch ripple-shift` moves every downstream timestamp in `props.json`, `mix_plan.json`, `timing.json` and `captions.srt` together, so a small edit stays a small diff.

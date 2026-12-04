@@ -1,6 +1,6 @@
 ---
 title: Using rereel with AI agents
-description: Install the bundled SKILL.md for Claude Code, Codex or Cursor, and run the inspect, edit, validate, build loop.
+description: Install the rereel skill as a Claude Code plugin or with npx skills add, then let your agent run the inspect, edit, validate, build loop.
 sidebar:
   order: 7
 ---
@@ -11,37 +11,50 @@ rereel was designed so that a coding agent can edit a video the way it edits cod
 
 ## Install the skill
 
-The npm package ships an agent skill at `node_modules/@mathrunet/rereel/skills/rereel/SKILL.md`. It tells the agent to keep media out of Git, inspect before editing, use `ripple-shift` for timing changes, cut non-destructively, and validate before committing.
+The rereel skill (`skills/rereel/SKILL.md` plus a CLI cheat sheet in `references/cli.md`) teaches the agent the rules: keep media out of Git, inspect before editing, change the smallest piece of JSON, use `patch` for timing and asset changes, cut recordings non-destructively, validate before committing, and report the chunk counts after each build.
 
 <Tabs>
   <TabItem label="Claude Code">
-    ```bash
-    mkdir -p .claude/skills/rereel
-    cp node_modules/@mathrunet/rereel/skills/rereel/SKILL.md .claude/skills/rereel/SKILL.md
+    Install it as a plugin from the rereel repository:
+
+    ```text
+    /plugin install rereel --marketplace mathrunet/rereel
     ```
 
-    The skill's front matter (`name: rereel`, `description: …`) lets Claude Code load it automatically for Remotion/video tasks. To make it available in every project, use `~/.claude/skills/rereel/SKILL.md` instead.
+    On older Claude Code versions, add the marketplace first:
+
+    ```text
+    /plugin marketplace add mathrunet/rereel
+    /plugin install rereel@rereel
+    ```
+
+    Claude Code loads the skill automatically when a task involves a rereel bundle or a Remotion video edit. Run `/plugin update rereel` after a new rereel release.
   </TabItem>
-  <TabItem label="Codex">
-    Append the skill body to the project's `AGENTS.md`, which Codex reads on every session:
+  <TabItem label="Codex, Cursor and others">
+    Use the [skills CLI](https://github.com/vercel-labs/skills). It detects the agents installed on your machine and copies the skill to the right place:
 
     ```bash
-    tail -n +5 node_modules/@mathrunet/rereel/skills/rereel/SKILL.md >> AGENTS.md
+    npx skills add mathrunet/rereel
     ```
 
-    (`tail -n +5` skips the YAML front matter.) If your Codex setup supports skill directories, copy the file there unchanged instead.
+    Add `-g` to install it for every project instead of only the current one.
   </TabItem>
-  <TabItem label="Cursor">
-    Add it as a project rule:
+  <TabItem label="Manual (npm)">
+    The npm package ships the same skill. Copy it to pin the skill to the installed rereel version:
 
     ```bash
-    mkdir -p .cursor/rules
-    cp node_modules/@mathrunet/rereel/skills/rereel/SKILL.md .cursor/rules/rereel.md
+    npm install -D @mathrunet/rereel
+    mkdir -p .claude/skills
+    cp -R node_modules/@mathrunet/rereel/skills/rereel .claude/skills/rereel
     ```
+
+    Use `~/.claude/skills/rereel` for every project, or your agent's own skill directory. Commit the copy so collaborators get it, and copy it again after upgrading rereel.
   </TabItem>
 </Tabs>
 
-Commit the copied file so that every collaborator and agent session gets it. Re-copy it after upgrading rereel.
+<Aside>
+The skill calls the CLI as `npx rereel` when rereel is a project dependency, and as `npx -y @mathrunet/rereel` otherwise. FFmpeg, FFprobe and Node.js 22 still need to be installed (see [Installation](/getting-started/installation/)).
+</Aside>
 
 ## The agent loop
 
@@ -104,6 +117,10 @@ See [Exit codes](/reference/exit-codes/).
 > Run cut-retakes on raw/take2.wav with raw/take2.json and script.md, show me what was dropped, then update work/mix_plan.json with the new segments.
 
 > The pause at 12 s is too long. Remove 0.4 s there in ep01 and rebuild.
+
+> Replace the background of scene s02 with assets/bg_v2.png and rebuild ep01.
+
+> Freeze work/ep02 into reels/ep02 with the template in ../remotion-template, validate it and tell me what to add to .gitignore.
 
 <Aside type="tip">
 Let the agent keep the JSON output of `build` in its reply. `outPath`, `sha256` and the chunk counts are a compact, verifiable record of what was produced.

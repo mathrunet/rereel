@@ -26,7 +26,7 @@ When AI coding agents (Claude Code, Codex, Cursor, etc.) produce or iterate on R
 - **Glitch-free FFmpeg multi-track audio compilation**: Renders video chunks `--muted` and compiles narration segments, BGM with automatic speech-interval ducking, SFX, and 2-pass EBU R128 `loudnorm` in a single FFmpeg pass — eliminating chunk-boundary audio clicks.
 - **Non-destructive silence & retake cutting (`cut-retakes`)**: Uses Whisper word timestamps (`--asr-json`) + FFmpeg `silencedetect` to drop false starts, stumbles, fillers, and long silences without modifying original audio/video files (`tempo_ratio = 1.0`).
 - **AI-friendly ripple patching (`patch` / `inspect`)**: Shift downstream timestamps across `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` atomically with `ripple-shift`, or trim individual segments.
-- **Bundled AI Agent Skill**: Includes [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) for Claude Code, Codex, and Cursor.
+- **AI agent skill**: [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) teaches Claude Code, Codex, Cursor, and other agents the inspect → edit → validate → build loop. Install it as a Claude Code plugin or with `npx skills add`.
 
 ## Installation
 
@@ -37,6 +37,32 @@ npx @mathrunet/rereel --help
 ```
 
 Requires **Node.js >= 22** and **`ffmpeg` / `ffprobe`** in `PATH`.
+
+## Teach Your AI Agent (Skill)
+
+Install the rereel skill so your coding agent edits videos the rereel way: inspect, change a few lines of JSON, validate, and rebuild only the affected chunks.
+
+**Claude Code** (plugin):
+
+```text
+/plugin install rereel --marketplace mathrunet/rereel
+```
+
+On older Claude Code versions, run `/plugin marketplace add mathrunet/rereel` and then `/plugin install rereel@rereel`.
+
+**Codex, Cursor, and other agents** ([skills CLI](https://github.com/vercel-labs/skills)):
+
+```bash
+npx skills add mathrunet/rereel
+```
+
+The skill is also shipped in the npm package at `node_modules/@mathrunet/rereel/skills/rereel/`. Copy that directory to `.claude/skills/rereel/` (or your agent's skill directory) to pin it to the installed version.
+
+Then just ask:
+
+> Change the caption in scene s03 to "Ship it on Monday", rebuild reels/ep01, and tell me how many chunks re-rendered.
+
+See [Using rereel with AI agents](https://rereel.dev/guides/ai-agents/).
 
 ## Quick Start
 

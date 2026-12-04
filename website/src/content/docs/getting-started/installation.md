@@ -40,6 +40,16 @@ npx @mathrunet/rereel --help
 
 The rest of these docs use `npx @mathrunet/rereel`. If rereel is installed in the project, `npx rereel` is equivalent.
 
+## Install the agent skill (optional)
+
+If you work with a coding agent, install the rereel skill as well:
+
+```text
+/plugin install rereel --marketplace mathrunet/rereel
+```
+
+That line is for Claude Code. For Codex, Cursor and other agents, run `npx skills add mathrunet/rereel`. See [Using rereel with AI agents](/guides/ai-agents/) for the alternatives.
+
 ## Verify
 
 ```bash

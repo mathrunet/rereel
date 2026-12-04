@@ -169,6 +169,26 @@ Assume this layout. `work/` holds the props you currently pass to `remotion rend
 `local-cache` lives on one machine. To build on another machine or in CI, store media in a shared bucket. See [Storage providers](/guides/storage-providers/).
 </Aside>
 
+## Part 3: let your agent do the edit
+
+Install the rereel skill so that your coding agent can run steps 4 and 5 for you. In Claude Code:
+
+```text
+/plugin install rereel --marketplace mathrunet/rereel
+```
+
+For Codex, Cursor and other agents:
+
+```bash
+npx skills add mathrunet/rereel
+```
+
+Then ask in plain words:
+
+> In reels/ep01, change the overlay at 16 s to "Ship it on Monday", rebuild, and tell me how many chunks re-rendered.
+
+The agent inspects the reel, edits one line of `props.json`, validates, rebuilds and reports `chunksRendered: 1`. See [Using rereel with AI agents](/guides/ai-agents/).
+
 ## Next
 
 - [Video-as-Code](/concepts/video-as-code/): the model behind these files
