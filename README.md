@@ -2,7 +2,7 @@
 
 > **Video-as-Code toolkit for Remotion & AI agents** — keep only tiny JSON + lockfiles in Git, edit a single cut or caption without re-rendering the entire video, mix multi-track audio cleanly via FFmpeg, and cut silence/retakes non-destructively.
 
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) <a href="https://github.com/sponsors/mathrunet"><img src="https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&color=ff69b4&link=https://github.com/sponsors/mathrunet" alt="GitHub Sponsor" /></a>
 
 📖 **Documentation: [rereel.dev](https://rereel.dev)**
 
@@ -148,6 +148,12 @@ Commit `rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`, `timing
 ## Community Note
 
 `@mathrunet/rereel` is an independent community-built tool designed to work with [Remotion](https://www.remotion.dev/) and is not officially affiliated with or endorsed by Remotion AG.
+
+## Sponsors
+
+Sponsors are always welcome. Thank you for your support!
+
+[https://github.com/sponsors/mathrunet](https://github.com/sponsors/mathrunet)
 
 ## License
 

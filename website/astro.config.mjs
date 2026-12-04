@@ -15,6 +15,7 @@ export default defineConfig({
       customCss: ["./src/styles/custom.css"],
       social: [
         { icon: "github", label: "GitHub", href: "https://github.com/mathrunet/rereel" },
+        { icon: "heart", label: "Sponsor", href: "https://github.com/sponsors/mathrunet" },
       ],
       editLink: { baseUrl: "https://github.com/mathrunet/rereel/edit/main/website/" },
       lastUpdated: false,
