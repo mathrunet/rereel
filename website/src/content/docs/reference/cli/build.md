@@ -53,7 +53,7 @@ rereel build <reel_dir> [--out <mp4>] [--template-dir <dir>] [--offline] [--stor
 | --- | --- |
 | `local` | `template.path` resolved relative to `<reel_dir>`. Must contain `package.json` (exit `2`). Missing `path` → exit `2`. |
 | `builtin` | `<root>/<template.name>/package.json` for root in `$REREEL_TEMPLATES_DIR`, then `~/.samurai/templates/remotion`. Not found → exit `3`. |
-| `storage` | `template.uri` resolved through `template.provider` (or default) into `~/.cache/rereel/templates/<name>-<key>.tar.gz` and extracted with `tar -xzf`. `<key>` is the first 16 hex chars of `sha256("<provider>:<uri>")`. A previously extracted directory with a `package.json` is reused. Missing `uri` → exit `2`. |
+| `storage` | `template.uri` is fetched through `template.provider` (or default) and extracted into the template cache. The archive can contain `package.json` at its root or under `remotion/` (Kogatana). The root takes precedence when both are present. An already extracted template is reused. Missing `uri` or `package.json` → exit `2`. |
 
 :::note
 The template archive download is **not** SHA-verified, and only gzip-compressed tar archives are supported (the extraction uses `tar -xzf`).
@@ -65,7 +65,7 @@ The template archive download is **not** SHA-verified, and only gzip-compressed 
 2. For each entry in `parts` (in order):
    - `kind: "chapter"`: recursively runs `build` on `<reel_dir>/<part.reelDir>` with the same `--template-dir` and `--offline`, and uses the child's default output (`<child>/build/output.mp4`). Chunk counters are summed.
    - `kind: "media"`: uses `<reel_dir>/<part.mediaPath>`. It must exist, else exit `1`.
-3. Concatenates the **video streams only** into `build/final.video.mp4` with `-c:v copy`. If stream copy fails, it re-encodes with `libx264 -pix_fmt yuv420p -r <fps>`.
+3. Probes the video streams before concatenating them into `build/final.video.mp4`. Compatible streams at the configured dimensions and frame rate are copied. Otherwise, each video is scaled and padded to the configured dimensions, resampled to the target frame rate, and encoded as H.264 before concatenation. Each segment’s video frame count sets its placement, independent of its audio duration.
 4. If `audioMode` is `mix_plan` **and** `mix_plan.json` exists, compiles it with scope `final` (a missing `duration_sec` is taken from the probed video duration) and muxes. Otherwise the muted video is copied as-is. Typically the composite `mix_plan.json` uses [`chapters[]`](/reference/files/#mix_planjson) to merge each chapter's stems.
 5. `totalFrames` is counted from the output file with `ffprobe`.
 

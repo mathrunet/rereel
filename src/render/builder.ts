@@ -20,6 +20,7 @@ import {
   sha256File,
   writeJsonFile,
 } from "../utils.js";
+import { concatenateCompositeVideo } from "./compositeVideo.js";
 import { computeChunkSliceHash } from "./sliceHash.js";
 import { computeTemplateSourceSha, detectTemplateEntry, resolveRemotionBin, stageTemplateWorkspace } from "./templateStage.js";
 
@@ -211,42 +212,7 @@ async function buildCompositeMerge(options: BuildReelOptions, spec: RereelSpec):
     }
   }
 
-  // Concatenate muted video streams
-  const concatList = join(buildDir, "concat_parts.txt");
-  writeFileSync(
-    concatList,
-    videoParts.map((p) => `file '${p.replace(/'/g, "'\\''")}'\n`).join(""),
-    "utf8",
-  );
-  const mutedFinal = join(buildDir, "final.video.mp4");
-  const copyRes = runProcess(
-    ffmpegBin(),
-    ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", concatList, "-an", "-c:v", "copy", "-movflags", "+faststart", mutedFinal],
-    { allowFailure: true },
-  );
-  if (copyRes.status !== 0) {
-    runProcess(ffmpegBin(), [
-      "-y",
-      "-v",
-      "error",
-      "-f",
-      "concat",
-      "-safe",
-      "0",
-      "-i",
-      concatList,
-      "-an",
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      "-r",
-      String(spec.video.fps),
-      "-movflags",
-      "+faststart",
-      mutedFinal,
-    ]);
-  }
+  const mutedFinal = concatenateCompositeVideo(videoParts, spec.video, buildDir);
 
   const outPath = resolve(options.outPath ?? join(buildDir, "final.mp4"));
   const mixPlanPath = join(reelDir, spec.mixPlanFile ?? "mix_plan.json");

@@ -2,7 +2,7 @@
  * Remotion template staging, source hashing, and node_modules caching.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import type { StorageRegistry } from "../storage/provider.js";
@@ -77,6 +77,10 @@ function copyTree(src: string, dest: string, skipNames: Set<string>): void {
   }
 }
 
+function findArchiveTemplate(dir: string): string | undefined {
+  return [dir, join(dir, "remotion")].find((candidate) => existsSync(join(candidate, "package.json")));
+}
+
 export async function resolveTemplateDirectory(
   template: TemplateRef,
   reelDir: string,
@@ -114,16 +118,37 @@ export async function resolveTemplateDirectory(
   const cacheRoot = join(homedir(), ".cache", "rereel", "templates");
   mkdirSync(cacheRoot, { recursive: true });
   const key = createHash("sha256").update(`${template.provider ?? ""}:${template.uri}`).digest("hex").slice(0, 16);
-  const extractedDir = join(cacheRoot, `${template.name}-${key}`);
-  if (existsSync(join(extractedDir, "package.json"))) {
-    return extractedDir;
+  const cached = findArchiveTemplate(join(cacheRoot, `${template.name}-${key}`));
+  if (cached) return cached;
+
+  const extractedDir = join(cacheRoot, `archive-${key}`);
+  const cachedArchive = findArchiveTemplate(extractedDir);
+  if (cachedArchive) return cachedArchive;
+
+  const stagingDir = mkdtempSync(join(cacheRoot, "incoming-"));
+  try {
+    const archivePath = join(stagingDir, "template.tar.gz");
+    const unpacked = join(stagingDir, "unpacked");
+    const provider = storage.get(template.provider);
+    await provider.resolve({ uri: template.uri, destPath: archivePath });
+    mkdirSync(unpacked);
+    runProcess("tar", ["-xzf", archivePath, "-C", unpacked], { timeoutMs: 120_000 });
+    const templateDir = findArchiveTemplate(unpacked);
+    if (!templateDir) {
+      throw new RereelError("Template archive must contain package.json in its root or remotion/", EXIT_USAGE);
+    }
+    try {
+      renameSync(unpacked, extractedDir);
+    } catch (error) {
+      // Another build can publish a complete copy while this one is downloading.
+      const concurrentCopy = findArchiveTemplate(extractedDir);
+      if (concurrentCopy) return concurrentCopy;
+      throw error;
+    }
+    return join(extractedDir, relative(unpacked, templateDir));
+  } finally {
+    rmSync(stagingDir, { recursive: true, force: true });
   }
-  const archivePath = join(cacheRoot, `${template.name}-${key}.tar.gz`);
-  const provider = storage.get(template.provider);
-  await provider.resolve({ uri: template.uri, destPath: archivePath });
-  mkdirSync(extractedDir, { recursive: true });
-  runProcess("tar", ["-xzf", archivePath, "-C", extractedDir], { timeoutMs: 120_000 });
-  return extractedDir;
 }
 
 /**

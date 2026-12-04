@@ -102,7 +102,7 @@ See [template resolution](/reference/cli/build/#template-resolution).
 | `concurrency` | number | no | `2` | Passed as `--concurrency`. |
 | `remotionArgs` | string[] | no | `[]` | Extra arguments appended to `remotion render`. Part of every chunk hash. |
 
-`width` and `height` are recorded and validated, but they are not passed to `remotion render`. The composition defines the actual render size.
+The composition defines the render size for `remotion_single` and `remotion_chapter`. A `composite_merge` uses `width`, `height`, and `fps` to normalize incompatible input streams.
 
 ### CompositePartRef
 
