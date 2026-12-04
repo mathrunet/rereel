@@ -115,11 +115,19 @@ export async function resolveTemplateDirectory(
   if (!template.uri) {
     throw new RereelError("template.uri is required when template.source === 'storage'", EXIT_USAGE);
   }
+  const archiveSha = template.archiveSha256;
+  if (archiveSha !== undefined && (typeof archiveSha !== "string" || !/^[a-f0-9]{64}$/i.test(archiveSha))) {
+    throw new RereelError("template.archiveSha256 must contain 64 hexadecimal digits", EXIT_USAGE);
+  }
+  const expectedSha = archiveSha?.toLowerCase();
   const cacheRoot = join(homedir(), ".cache", "rereel", "templates");
   mkdirSync(cacheRoot, { recursive: true });
-  const key = createHash("sha256").update(`${template.provider ?? ""}:${template.uri}`).digest("hex").slice(0, 16);
-  const cached = findArchiveTemplate(join(cacheRoot, `${template.name}-${key}`));
-  if (cached) return cached;
+  const identity = `${template.provider ?? ""}:${template.uri}`;
+  const key = createHash("sha256").update(expectedSha ? `${identity}:${expectedSha}` : identity).digest("hex").slice(0, 16);
+  if (!expectedSha) {
+    const cached = findArchiveTemplate(join(cacheRoot, `${template.name}-${key}`));
+    if (cached) return cached;
+  }
 
   const extractedDir = join(cacheRoot, `archive-${key}`);
   const cachedArchive = findArchiveTemplate(extractedDir);
@@ -130,7 +138,10 @@ export async function resolveTemplateDirectory(
     const archivePath = join(stagingDir, "template.tar.gz");
     const unpacked = join(stagingDir, "unpacked");
     const provider = storage.get(template.provider);
-    await provider.resolve({ uri: template.uri, destPath: archivePath });
+    await provider.resolve({ uri: template.uri, destPath: archivePath, expectedSha256: expectedSha });
+    if (expectedSha && sha256File(archivePath) !== expectedSha) {
+      throw new RereelError("Template archive SHA-256 does not match template.archiveSha256", EXIT_USAGE);
+    }
     mkdirSync(unpacked);
     runProcess("tar", ["-xzf", archivePath, "-C", unpacked], { timeoutMs: 120_000 });
     const templateDir = findArchiveTemplate(unpacked);
@@ -160,6 +171,9 @@ export async function stageTemplateWorkspace(
   storage: StorageRegistry,
   explicitTemplateDir?: string,
 ): Promise<{ workTemplateDir: string; sourceTemplateDir: string }> {
+  if (explicitTemplateDir && spec.template?.archiveSha256 !== undefined) {
+    throw new RereelError("--template-dir cannot override a template pinned by archive SHA-256", EXIT_USAGE);
+  }
   const sourceTemplateDir = explicitTemplateDir
     ? resolve(explicitTemplateDir)
     : spec.template

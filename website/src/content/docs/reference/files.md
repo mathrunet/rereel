@@ -82,6 +82,7 @@ TypeScript type: `RereelSpec`.
 | `name` | string | yes | Template name (e.g. `basic`, `short`). For `builtin`, the directory name under `$REREEL_TEMPLATES_DIR` or `~/.samurai/templates/remotion`. Also used in cache directory names. |
 | `path` | string | when `local` | Template directory, relative to `<reel_dir>` (or absolute). Must contain `package.json`. |
 | `uri` | string | when `storage` | URI of a `.tar.gz` template archive, resolved with `provider`. |
+| `archiveSha256` | hex string | SHA-256 required of the storage archive, if provided. Pinned templates are built from verified storage and cannot be overridden with `--template-dir`. |
 | `provider` | string | no | Storage provider name for `uri` (default provider if omitted). |
 | `entry` | string | no | Remotion entry file relative to the template root. Auto-detected from `src/index.ts`, `src/index.tsx`, `src/index.js`, `src/Root.tsx`. |
 | `composition` | string | yes | Remotion composition ID (CLI default `Main`). |

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { StorageRegistry, buildReel, ffmpegBin, freezeReel, probeMedia, runProcess, sha256File, writeJsonFile } from "../src/index.js";
-import { resolveTemplateDirectory } from "../src/render/templateStage.js";
+import { resolveTemplateDirectory, stageTemplateWorkspace } from "../src/render/templateStage.js";
 import type { RereelSpec } from "../src/types.js";
 
 function localStorage(root: string): StorageRegistry {
@@ -22,12 +22,22 @@ test("resolves a Kogatana archive with its package under remotion/", async (t) =
   runProcess("tar", ["-czf", archive, "-C", templateRoot, "remotion"]);
   const storage = localStorage(root);
   const uri = await storage.get().store({ localPath: archive, kind: "archive", sha256: sha256File(archive) });
-  const spec = { source: "storage", name: "kogatana-fixture", uri, composition: "Chapter" } as const;
+  const spec = {
+    source: "storage", name: "kogatana-fixture", uri, composition: "Chapter", archiveSha256: sha256File(archive),
+  } as const;
   const resolved = await resolveTemplateDirectory(spec, root, storage);
   t.after(() => rmSync(dirname(resolved), { recursive: true, force: true }));
   assert.equal(basename(resolved), "remotion");
   assert.ok(existsSync(join(resolved, "package.json")));
   assert.equal(await resolveTemplateDirectory(spec, root, storage), resolved);
+  await assert.rejects(
+    resolveTemplateDirectory({ ...spec, archiveSha256: "0".repeat(64) }, root, storage),
+    /SHA-256 does not match/,
+  );
+  await assert.rejects(stageTemplateWorkspace({
+    schemaVersion: 1, kind: "remotion_chapter", audioMode: "none", template: spec,
+    video: { width: 160, height: 90, fps: 30, aspect: "16:9" },
+  }, root, storage, resolved), /cannot override/);
 });
 
 test("composite normalizes different frame rates, encoders and stream layouts before joining", async (t) => {

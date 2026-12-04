@@ -32,6 +32,8 @@ export interface TemplateRef {
   path?: string;
   /** Storage URI (e.g. "asset://...", "s3://...") when source === "storage" (archive tar.gz or zip). */
   uri?: string;
+  /** Expected SHA-256 of a storage template archive. */
+  archiveSha256?: string;
   /** Optional provider name in StorageConfig. */
   provider?: string;
   /** Remotion entry file relative to template root (default auto-detected). */
