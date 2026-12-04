@@ -1,6 +1,6 @@
 {
   "name": "@mathrunet/rereel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Video-as-Code toolkit for Remotion & AI agents: lockfile-based asset management, slice-hashed incremental chunk rendering, glitch-free FFmpeg audio compilation, and non-destructive silence/retake cutting.",
   "type": "module",
   "main": "./dist/index.js",

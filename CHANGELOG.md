@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-12-04)
+
+First release published from GitHub Actions with npm Trusted Publishing and provenance.
+
+### Docs
+
+- Add GitHub Sponsors links to the README and the documentation site.
+
 ## 0.1.0 (2026-12-04)
 
 First public release of `@mathrunet/rereel`.
