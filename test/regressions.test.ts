@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,6 +94,37 @@ test("CLI re-freeze keeps existing spec fields and unhydrated assets", (t) => {
   assert.equal(hydrate.status, 0, JSON.stringify(hydrate.body));
   assert.equal(hydrate.body.fetched, 2);
   assert.equal(runCli(["validate", f.reelDir, "--check-media"]).body.valid, true);
+});
+
+test("re-freeze preserves hydrated template paths and detects local replacements", (t) => {
+  const f = makeFixture(t);
+  const template = join(f.dir, "template");
+  const fontPath = "fonts/test.woff2";
+  mkdirSync(join(template, "public", "fonts"), { recursive: true });
+  writeFileSync(join(template, "public", fontPath), "template font");
+  writeJsonFile(f.propsPath, { font: fontPath });
+  const storageArgs = ["--storage-config", f.configPath, "--template-dir", template];
+
+  const initial = runCli(["freeze", f.reelDir, ...storageArgs]);
+  assert.equal(initial.status, 0, JSON.stringify(initial.body));
+  assert.equal(initial.body.templateCount, 1);
+  const hydrated = runCli(["hydrate", f.reelDir, ...storageArgs]);
+  assert.equal(hydrated.status, 0, JSON.stringify(hydrated.body));
+  assert.equal(readFileSync(join(f.reelDir, fontPath), "utf8"), "template font");
+
+  const again = runCli(["freeze", f.reelDir, ...storageArgs]);
+  assert.equal(again.status, 0, JSON.stringify(again.body));
+  assert.equal(again.body.storedCount, 0);
+  assert.equal(again.body.rereelSha256, initial.body.rereelSha256);
+  assert.equal(readJsonFile<RereelLock>(f.lockPath).items[fontPath].source, "template");
+
+  writeFileSync(join(f.reelDir, fontPath), "different local font");
+  const replaced = runCli(["freeze", f.reelDir, ...storageArgs]);
+  assert.equal(replaced.status, 0, JSON.stringify(replaced.body));
+  assert.equal(replaced.body.storedCount, 1);
+  const props = readJsonFile<{ font: string }>(f.propsPath);
+  assert.match(props.font, /^media\//);
+  assert.equal(readJsonFile<RereelLock>(f.lockPath).items[props.font].source, "storage");
 });
 
 test("Boolean flags leave positional arguments and numeric options available", (t) => {

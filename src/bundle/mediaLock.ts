@@ -63,6 +63,19 @@ export function createMediaLocker({
     }
 
     const sha = sha256File(abs);
+    const previous = Object.hasOwn(existingLock.items, rawRef) ? existingLock.items[rawRef] : undefined;
+    if (previous?.source === "template" && previous.sha256 === sha) {
+      const templateFile = templateDir && previous.templateRel
+        ? resolveCandidateFile(previous.templateRel, [resolve(templateDir)])
+        : null;
+      // Keep a hydrated template asset at its original path when the bytes still match.
+      if (!templateDir || (templateFile && sha256File(templateFile) === sha)) {
+        if (!lockItems[rawRef]) templateCount++;
+        lockItems[rawRef] = previous;
+        return rawRef;
+      }
+    }
+
     const bytes = fileByteSize(abs);
     const kind = detectMediaKind(abs);
 
