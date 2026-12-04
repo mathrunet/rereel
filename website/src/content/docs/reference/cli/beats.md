@@ -66,7 +66,7 @@ Compares the stored beats with the audio.
 - `downbeatPhase`: mean low-band onset per bar position; `shifted` when another position is clearly stronger (contrast ≥ 1.3).
 - Without `--fix`, `check` only reports; `phase_slips_suspected` and `downbeat_phase_shifted` are warnings (exit `0`).
 - With `--fix`: moves downbeats when `shifted`, re-measures the BPM, and writes `gate`. The gate fails (`confidence: 0`, exit `1`) for `no_beats`, `bpm_mismatch` (needs `--spec-bpm`; ×1/×2/×½ within ±4%), or `low_confidence` (analyzer confidence < 0.5). When it passes, the original confidence is restored.
-- `--fix-slips` additionally moves beats inside slip runs halfway to the next beat. The slip test uses full-band energy and also fires on syncopated mixes, so check the result with [`still`](/reference/cli/still/).
+- `--fix-slips` additionally moves beats inside slip runs halfway to the next beat. The slip test only looks at full-mix onset strength and can disagree with stem-based analyzers on songs with off-beat bass or kicks, so check the flagged sections with [`still`](/reference/cli/still/) before keeping the result.
 
 ## Exit codes
 

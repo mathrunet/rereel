@@ -7,10 +7,11 @@
  * flag runs where the halfway point is clearly stronger (a phase slip). `fixPhaseSlips` moves those
  * beats by half a beat.
  *
- * The slip test uses full-band energy, so heavily syncopated mixes (off-beat hi-hats, pushed
- * vocals) also trigger it on correct beats. It is therefore reported as a warning and only applied
- * with `fixSlips`; the gate disables beat motion only for missing beats, a tempo that disagrees
- * with the spec BPM, or a low tracker confidence.
+ * The slip test only looks at onset strength in the full mix. On songs with off-beat bass or
+ * kicks it can disagree with stem-based analyzers (e.g. Demucs drum tracking), and the onsets alone
+ * cannot tell which one is right. It is therefore reported as a warning and only applied with
+ * `fixSlips`; the gate disables beat motion only for missing beats, a tempo that disagrees with the
+ * spec BPM, or a low tracker confidence.
  */
 import { type AudioEnvelopes, type OnsetEnvelope, strengthAt } from "./audio.js";
 import { BEAT_MOTION_MIN_CONFIDENCE, type BeatGate, type BeatTrack, bpmFromBeats, medianOf, roundBpm, roundTime } from "./runtime.js";

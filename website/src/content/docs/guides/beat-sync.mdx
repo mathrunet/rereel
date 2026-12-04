@@ -124,4 +124,4 @@ Measured on four full songs (70–124 BPM) against Demucs-based reference beats:
 
 ## Phase slips
 
-`check` also reports `phase_slips_suspected` when, over two bars, the onsets halfway between beats are clearly stronger than on the beats (a tracker locked onto the off-beat). The test uses full-band energy, so it also fires on correct beats in heavily syncopated mixes; it is a warning only. `check --fix --fix-slips` moves the flagged beats by half a beat. Verify the result with `still` before keeping it.
+`check` also reports `phase_slips_suspected` when, over two bars, the onsets halfway between beats are clearly stronger than on the beats (a tracker locked onto the off-beat). The test only looks at onset strength in the full mix, so on songs with off-beat bass or kicks it can disagree with stem-based analyzers, and the onsets alone cannot tell which side is right. It is therefore a warning only. `check --fix --fix-slips` moves the flagged beats by half a beat; check the flagged sections with `still` (and by ear) before keeping the result.
