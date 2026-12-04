@@ -426,6 +426,8 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
         "192k",
         "-ar",
         "48000",
+        "-af",
+        "apad",
         "-shortest",
         "-movflags",
         "+faststart",

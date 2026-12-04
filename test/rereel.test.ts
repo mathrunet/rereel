@@ -24,7 +24,7 @@ import {
   writeJsonFile,
 } from "../src/index.js";
 import type { MixPlan, RereelLock, RereelSpec } from "../src/index.js";
-import { measureLoudness } from "../src/audio/audioCompiler.js";
+import { compileAudio, measureLoudness } from "../src/audio/audioCompiler.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -140,6 +140,22 @@ test("loudness matches the stereo mix format and ignores audio below the absolut
   assert.notEqual(stats.integratedLufs, null);
   assert.deepEqual(measureLoudness(mono), stats);
   assert.equal(measureLoudness(nearSilence).integratedLufs, null);
+});
+
+test("mux preserves all video frames when the mix is slightly shorter", (t) => {
+  const tmp = makeTempDir("rereel-mux-");
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const video = join(tmp, "video.mp4");
+  makeSolidChunkMp4(video, 90);
+  const result = compileAudio({
+    baseDir: tmp,
+    outDir: tmp,
+    plan: { duration_sec: 2.96 },
+    scope: "chapter",
+    videoPath: video,
+  });
+  assert.equal(countVideoFrames(result.video!), 90);
+  assert.equal(probeMedia(result.video!).hasAudio, true);
 });
 
 test("freeze -> clean-disk hydrate -> validate round-trip with local-cache", async () => {
