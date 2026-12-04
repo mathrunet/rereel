@@ -1,22 +1,100 @@
 ---
 name: rereel
-description: Manage Remotion videos as Git-friendly code using `@mathrunet/rereel` — freeze assets into `rereel.lock.json`, cut silence/retakes non-destructively, edit single cuts/captions in `props.json` or `mix_plan.json`, ripple-shift timelines, and rebuild only modified chunks into MP4.
+description: Edit, rebuild, and version Remotion videos as Git-friendly code with `@mathrunet/rereel`. Use whenever a task touches a rereel bundle (`rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`), asks to change a caption, cut, timing, asset, or narration in a Remotion video, to cut silence or retakes from a recording, to freeze a Remotion working directory for Git, or to render an MP4 without re-rendering the whole video.
 ---
 
-# rereel — Video-as-Code Workflow for AI Agents
+# rereel: Video-as-Code for Remotion
 
-Use `rereel` (`npx @mathrunet/rereel`) whenever creating, editing, or rebuilding Remotion videos stored in Git.
+rereel keeps a video as small JSON files plus a lockfile in Git and rebuilds only the chunks an edit touches. Treat a reel directory like source code: inspect it, make the smallest JSON change, validate, build, and report the JSON result.
 
-## Core Principles
+## Running the CLI
 
-1. **Never commit raw media binaries or rendered MP4s to Git.**
-   - Commit only `rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`, `timing.json`, `captions.srt`, `chapters.json`, and `diagrams/*.svg`.
-   - Keep `media/` and `build/` in `.gitignore`.
-2. **Edit surgically instead of regenerating from scratch.**
-   - Inspect first: `rereel inspect <reel_dir>`
-   - For localized tweaks (text, motion/zoom, single overlay, audio gain, segment trim): edit `props.json` or `mix_plan.json` directly, then run `rereel build <reel_dir>` — only the affected chunk re-renders.
-   - For timeline shifts (deleting/inserting a cut or pause): run `rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>` so `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` stay frame-synchronized.
-3. **Cut silences & retakes non-destructively.**
-   - Run `rereel cut-retakes --input <raw.wav|mp4> [--asr-json <asr.json>] [--script <script.md>]` to generate non-destructive `{srcStartSec, durationSec, timelineStartSec, fadeInSec, fadeOutSec}` segments. Never overwrite or destructively splice the source media.
-4. **Always validate before committing.**
-   - Run `rereel validate <reel_dir>` and ensure `valid: true` with zero unlocked assets or absolute paths.
+- Prefer the project-local binary: `npx rereel <command>` (after `npm install -D @mathrunet/rereel`).
+- Without a local install: `npx -y @mathrunet/rereel <command>`.
+- Requirements: Node.js >= 22, `ffmpeg` and `ffprobe` in `PATH`. `build` also needs a Remotion template that has `remotion` installed. `validate`, `inspect`, and `patch` need neither FFmpeg nor Remotion.
+- Every command prints **exactly one JSON line to stdout**. Parse it; do not scrape human text. `--help` prints to stderr.
+
+## What a reel directory contains
+
+| Commit to Git | Never commit (gitignore) |
+| --- | --- |
+| `rereel.json` (spec: template, video size, fps, chunk size, slice preset, audio mode) | `media/` (restored from the lockfile on demand) |
+| `rereel.lock.json` (SHA-256 + storage URI of every media file) | `build/` (staged template, chunk cache, stems, final MP4) |
+| `props.json`, `mix_plan.json`, `timing.json`, `captions.srt`, `chapters.json`, `diagrams/*.svg` | raw recordings, rendered MP4/WAV/PNG files |
+
+## The edit loop (default for every change)
+
+1. **Inspect** instead of reading large JSON files:
+   `npx rereel inspect <reel_dir> [--scene <id>]`
+2. **Edit the smallest thing.** Change one value in `props.json` or `mix_plan.json`. Keep timed items' `start_sec`/`end_sec` intact unless the timing itself must change.
+3. **Validate** and continue only on `"valid": true`:
+   `npx rereel validate <reel_dir>`
+4. **Build**:
+   `npx rereel build <reel_dir> [--out <mp4>]`
+5. **Check and report** `chunksRendered` / `chunksReused` / `chunksTotal`, `outPath`, and `sha256` from the build JSON. A local edit should re-render only a few chunks. If every chunk re-rendered, the edit changed a global key (for example a top-level `captions` array, `theme`, or `duration_sec`). Say so to the user instead of hiding it.
+
+## Recipes
+
+### Change a caption, text, or overlay
+Edit the item in `props.json`, then validate and build. Only chunks whose window (padded by 30 frames) overlaps the item re-render.
+
+### Remove or insert time (a pause, a cut)
+Never shift timestamps by hand across files. Use:
+```bash
+npx rereel patch <reel_dir> ripple-shift --at-sec 12.0 --delta-sec -0.5
+```
+It shifts `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` together. A negative delta does not delete items. Remove or trim items that start inside `[at, at + |delta|)` first. `chapters.json` is not updated.
+
+### Trim or move one narration segment
+```bash
+npx rereel patch <reel_dir> trim-segment --id seg_004 --src-start-sec 18.42 --duration-sec 3.1
+```
+Only `mix_plan.json` changes. Follow it with `ripple-shift` if later content should move.
+
+### Replace an asset (image, clip, BGM)
+```bash
+npx rereel patch <reel_dir> swap-asset --old media/bg_1a2b3c4d.png --new ./new/bg.png
+```
+The new file is hashed, stored, and locked. References are rewritten. Do not overwrite files inside `media/`.
+
+### Cut silence and retakes from a recording (non-destructive)
+```bash
+npx rereel cut-retakes --input raw/take1.wav --asr-json raw/take1.json --script script.md --out cuts.json
+```
+Map each segment to `mix_plan.json` `narration[]`: `id` → `id`, `timelineStartSec` → `start_sec`, `srcStartSec` → `src_start_sec`, `durationSec` → `duration_sec` (plus `fadeInSec`/`fadeOutSec`). Show the user the `dropped` list before applying it. The source file is never modified.
+
+### Put an existing Remotion project under Git (freeze)
+```bash
+npx rereel freeze reels/ep01 --props work/props.json --mix-plan work/mix_plan.json \
+  --template-source local --template-path ../../remotion-template --composition Main --aspect 9:16 --fps 30
+```
+- Re-running `freeze` on an existing bundle keeps the spec, custom file names, and lock entries of media that is not hydrated.
+- `--spec <rereel.json>` supplies a prepared spec (composite parts, custom file names). `--known-uris <paths.json>` maps local files to URIs that already exist in storage so they are locked without re-uploading.
+- After freezing, add `**/media/` and `**/build/` to `.gitignore`.
+
+### Restore media after cloning
+`npx rereel hydrate <reel_dir>` downloads and SHA-verifies every locked file. `build` does this automatically. Use `--offline` in CI to fail instead of downloading.
+
+## Errors and exit codes
+
+Failures print `{"status":"error","code":N,"error":"..."}` and exit with the same code.
+
+| Code | Meaning | What to do |
+| --- | --- | --- |
+| `0` | success | continue |
+| `1` | invalid bundle, SHA mismatch, missing asset, frame-count mismatch | read `errors` / `error`, fix the JSON or re-freeze; do not edit the lockfile by hand |
+| `2` | usage error, missing file, invalid JSON, unknown provider | fix the command or the file |
+| `3` | missing dependency (`ffmpeg`, `ffprobe`, `remotion`, builtin template) | ask the user to install it |
+| `4` | an external command failed (`stderr` and `exitCode` included) | read `stderr`, fix the cause, retry once |
+
+`validate` reports problems in `errors[]` with codes such as `UNLOCKED_ASSET` (run `freeze` or `swap-asset` to lock the file) and `ABSOLUTE_PATH` (use a lock key or a path relative to the reel).
+
+## Rules
+
+- Do not commit media binaries, `build/`, or rendered MP4s.
+- Do not regenerate a whole video for a local change. Edit the JSON and rebuild.
+- Do not splice, re-encode, or overwrite source recordings. Cutting is always expressed as segments.
+- Do not hand-edit `rereel.lock.json`. Use `freeze`, `swap-asset`, or `hydrate`.
+- Run `validate` before every commit and report `valid` together with the build JSON.
+
+Full flag reference: [references/cli.md](references/cli.md). Documentation: https://rereel.dev

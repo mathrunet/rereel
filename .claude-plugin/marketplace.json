@@ -1,0 +1,16 @@
+{
+  "name": "rereel",
+  "owner": { "name": "mathru" },
+  "metadata": {
+    "description": "Claude Code plugin marketplace for rereel, the Video-as-Code toolkit for Remotion and AI agents."
+  },
+  "plugins": [
+    {
+      "name": "rereel",
+      "source": "./",
+      "description": "Agent skill for @mathrunet/rereel: inspect, edit JSON, validate, and rebuild only the changed chunks of a Remotion video.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "rereel",
+  "version": "0.1.0",
+  "description": "Agent skill for @mathrunet/rereel: edit Remotion videos as Git-friendly JSON, rebuild only the changed chunks, and cut silence/retakes non-destructively.",
+  "author": { "name": "mathru" },
+  "homepage": "https://rereel.dev",
+  "repository": "https://github.com/mathrunet/rereel",
+  "license": "MIT",
+  "keywords": ["remotion", "video-as-code", "ffmpeg", "incremental-render", "skill"]
+}
