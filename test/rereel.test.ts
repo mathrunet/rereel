@@ -16,6 +16,7 @@ import {
   parseSrt,
   probeMedia,
   readJsonFile,
+  renderStill,
   rippleShiftReel,
   runProcess,
   sha256File,
@@ -493,6 +494,97 @@ test("command storage provider and CLI end-to-end validate/inspect", async () =>
     const lock = readJsonFile<RereelLock>(join(reelDir, "rereel.lock.json"));
     const rel = Object.keys(lock.items)[0];
     assert.equal(sha256File(join(reelDir, rel)), origSha);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("still renders single frames, caches unchanged frames, and reuses the bundle across props edits", async () => {
+  const tmp = makeTempDir("rereel-still-");
+  try {
+    const srcDir = join(tmp, "src");
+    const reelDir = join(tmp, "reel");
+    runProcess("mkdir", ["-p", srcDir]);
+    const rawProps = join(srcDir, "props.json");
+    // 10 seconds at 30fps = 300 frames
+    writeJsonFile(rawProps, {
+      duration_sec: 10,
+      scenes: [
+        { id: "s01", start_sec: 0, end_sec: 4, text: "First" },
+        { id: "s02", start_sec: 4, end_sec: 10, text: "Second" },
+      ],
+    });
+    const storage = new StorageRegistry({
+      defaultProvider: "local-cache",
+      providers: { "local-cache": { type: "local-cache", cacheDir: join(tmp, "cas") } },
+    });
+    await freezeReel({
+      reelDir,
+      spec: {
+        schemaVersion: 1,
+        kind: "remotion_single",
+        video: { width: 320, height: 180, aspect: "16:9", fps: 30 },
+        slicePreset: "scenes",
+        audioMode: "none",
+      },
+      propsPath: rawProps,
+      storage,
+    });
+
+    let bundles = 0;
+    const renderedFrames: number[] = [];
+    const opts = {
+      reelDir,
+      storage,
+      bundleFn: () => {
+        bundles++;
+      },
+      renderStillFn: ({ frame, outPath, propsPath }: { frame: number; outPath: string; propsPath: string }) => {
+        renderedFrames.push(frame);
+        writeFileSync(outPath, `${frame}:${readFileSync(propsPath, "utf8")}`);
+      },
+    };
+
+    const first = await renderStill({ ...opts, frames: [0, 250] });
+    assert.equal(first.totalFrames, 300);
+    assert.equal(first.bundleReused, false);
+    assert.deepEqual(first.frames.map((f) => [f.frame, f.reused]), [[0, false], [250, false]]);
+    assert.ok(first.frames.every((f) => existsSync(f.path)));
+    assert.equal(bundles, 1);
+
+    const second = await renderStill({ ...opts, frames: [0, 250] });
+    assert.equal(second.bundleReused, true);
+    assert.deepEqual(second.frames.map((f) => f.reused), [true, true]);
+    assert.deepEqual(renderedFrames, [0, 250]);
+
+    // Edit only scene s02: frame 0 stays cached, frame 250 re-renders, and the bundle is not rebuilt.
+    const propsPath = join(reelDir, "props.json");
+    const edited = readJsonFile<{ scenes: Array<{ text: string }> }>(propsPath);
+    edited.scenes[1].text = "Second UPDATED";
+    writeJsonFile(propsPath, edited);
+    const third = await renderStill({ ...opts, frames: [0, 250] });
+    assert.deepEqual(third.frames.map((f) => [f.frame, f.reused]), [[0, true], [250, false]]);
+    assert.equal(third.bundleReused, true);
+    assert.equal(bundles, 1);
+
+    // --sec and --scene resolve to frames; --force re-renders.
+    const bySec = await renderStill({ ...opts, secs: [1.5] });
+    assert.equal(bySec.frames[0].frame, 45);
+    const byScene = await renderStill({ ...opts, scene: "s02" });
+    assert.equal(byScene.frames[0].frame, 210);
+    const forced = await renderStill({ ...opts, frames: [0], force: true });
+    assert.equal(forced.frames[0].reused, false);
+
+    // --out as a PNG path copies the single still there.
+    const outPng = join(tmp, "out", "hook.png");
+    const copied = await renderStill({ ...opts, frames: [0], outPath: outPng });
+    assert.equal(copied.frames[0].path, outPng);
+    assert.ok(existsSync(outPng));
+
+    await assert.rejects(renderStill({ ...opts, frames: [300] }), /out of range/);
+    await assert.rejects(renderStill({ ...opts }), /requires --frame/);
+    await assert.rejects(renderStill({ ...opts, scene: "missing" }), /Scene not found/);
+    await assert.rejects(renderStill({ ...opts, frames: [0, 1], outPath: outPng }), /must be a directory/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

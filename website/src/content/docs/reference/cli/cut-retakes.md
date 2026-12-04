@@ -2,7 +2,7 @@
 title: rereel cut-retakes
 description: Non-destructively detect silences, filler words, and retakes in a recording and emit timeline segments for mix_plan.json.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Analyzes a raw narration recording (audio or video) and returns a list of **kept segments** with source offsets and new timeline positions. The source file is never modified or re-encoded, and playback speed is never changed (`tempoRatio` is always `1.0`). Paste the segments into `mix_plan.json` `narration[]` to apply the cut.

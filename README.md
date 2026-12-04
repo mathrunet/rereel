@@ -25,8 +25,9 @@ When AI coding agents (Claude Code, Codex, Cursor, etc.) produce or iterate on R
 - **Slice-hashed incremental chunk rendering (`build`)**: Hashes only the cuts, scenes, overlays, and media SHA-256s intersecting each `[startFrame, endFrame]` chunk. Unchanged chunks are reused in 0s and concatenated via `ffmpeg -c copy`.
 - **Glitch-free FFmpeg multi-track audio compilation**: Renders video chunks `--muted` and compiles narration segments, BGM with automatic speech-interval ducking, SFX, and 2-pass EBU R128 `loudnorm` in a single FFmpeg pass — eliminating chunk-boundary audio clicks.
 - **Non-destructive silence & retake cutting (`cut-retakes`)**: Uses Whisper word timestamps (`--asr-json`) + FFmpeg `silencedetect` to drop false starts, stumbles, fillers, and long silences without modifying original audio/video files (`tempo_ratio = 1.0`).
+- **Single-frame previews for AI agents (`still`)**: Render just the frames you edited as PNG (`--frame`, `--sec`, `--scene`) so an agent can look at the result, fix `props.json`, and check again in seconds. The Remotion bundle and unchanged frames are cached.
 - **AI-friendly ripple patching (`patch` / `inspect`)**: Shift downstream timestamps across `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` atomically with `ripple-shift`, or trim individual segments.
-- **AI agent skill**: [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) teaches Claude Code, Codex, Cursor, and other agents the inspect → edit → validate → build loop. Install it as a Claude Code plugin or with `npx skills add`.
+- **AI agent skill**: [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) teaches Claude Code, Codex, Cursor, and other agents the inspect → edit → validate → still → build loop. Install it as a Claude Code plugin or with `npx skills add`.
 
 ## Installation
 
@@ -81,7 +82,8 @@ npx @mathrunet/rereel validate ./reels/ep01
 # 3. Hydrate media & build MP4 incrementally
 npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 
-# 4. Edit one cut/caption in props.json and rebuild: only the affected chunk re-renders
+# 4. Edit one cut/caption in props.json, preview the frame, then rebuild: only the affected chunk re-renders
+npx @mathrunet/rereel still ./reels/ep01 --frame 0
 npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 ```
 

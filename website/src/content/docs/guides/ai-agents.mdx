@@ -80,7 +80,15 @@ The skill calls the CLI as `npx rereel` when rereel is a project dependency, and
    npx @mathrunet/rereel validate reels/ep01
    ```
 
-4. **Build** and check the result:
+4. **Look at the changed frames.** Render the first, middle, and last frame of the edited item (plus neighbouring boundaries) and open the images:
+
+   ```bash
+   npx @mathrunet/rereel still reels/ep01 --scene s03
+   ```
+
+   If the frames are wrong, go back to step 2. Repeat until they look right. `"reused": true` on a frame you just edited means the edit did not reach it.
+
+5. **Build** and check the result:
 
    ```bash
    npx @mathrunet/rereel build reels/ep01

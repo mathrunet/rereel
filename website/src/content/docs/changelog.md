@@ -5,6 +5,16 @@ description: Release history of @mathrunet/rereel.
 
 This page mirrors [`CHANGELOG.md`](https://github.com/mathrunet/rereel/blob/main/CHANGELOG.md) in the repository.
 
+## Unreleased
+
+### Features
+
+- Add `rereel still` to render single frames as PNG (`--frame`, `--sec`, `--scene`, `--scale`, `--out`). The Remotion bundle is cached until the template or locked media change, and stills are cached by slice hash, so agents can edit `props.json` and re-check a frame in seconds.
+
+### Docs
+
+- The agent skill now previews changed frames with `still` before every `build`.
+
 ## 0.1.0 (2026-12-04)
 
 First public release of `@mathrunet/rereel`.

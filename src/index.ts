@@ -14,6 +14,7 @@ export * from "./bundle/validate.js";
 export * from "./render/sliceHash.js";
 export * from "./render/templateStage.js";
 export * from "./render/builder.js";
+export * from "./render/still.js";
 export * from "./audio/audioCompiler.js";
 export * from "./cut/retakeSilence.js";
 export * from "./edit/inspect.js";

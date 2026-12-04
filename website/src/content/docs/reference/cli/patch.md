@@ -2,7 +2,7 @@
 title: rereel patch
 description: Deterministic bundle edits for agents — ripple-shift timestamps, trim a narration segment, or swap an asset reference.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 `patch` applies small, deterministic edits to a bundle's JSON files so that an agent never has to hand-edit timestamps in several files at once. The JSON files are rewritten pretty-printed with 2-space indentation.

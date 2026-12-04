@@ -12,11 +12,12 @@ import { cutRetakesAndSilence } from "./cut/retakeSilence.js";
 import { inspectReel } from "./edit/inspect.js";
 import { rippleShiftReel, swapBundleAsset, trimNarrationSegment } from "./edit/patcher.js";
 import { buildReel } from "./render/builder.js";
+import { renderStill } from "./render/still.js";
 import { StorageRegistry, loadStorageConfig } from "./storage/provider.js";
 import type { RereelSpec, SlicePreset } from "./types.js";
 import { EXIT_FAIL, EXIT_OK, EXIT_USAGE, RereelError, readJsonFile, writeJsonFile } from "./utils.js";
 
-const BOOLEAN_FLAGS = new Set(["offline", "check-media", "no-keep-media"]);
+const BOOLEAN_FLAGS = new Set(["offline", "check-media", "no-keep-media", "force"]);
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Record<string, string | boolean | string[]> } {
   const positional: string[] = [];
@@ -70,6 +71,17 @@ function numFlag(flags: Record<string, string | boolean | string[]>, key: string
   return n;
 }
 
+function numListFlag(flags: Record<string, string | boolean | string[]>, key: string): number[] | undefined {
+  const v = flags[key];
+  const raw = typeof v === "string" ? [v] : Array.isArray(v) ? v : undefined;
+  if (!raw) return undefined;
+  return raw.flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const n = Number(s);
+    if (!Number.isFinite(n)) throw new RereelError(`Flag --${key} must be a number list: ${s}`, EXIT_USAGE);
+    return n;
+  });
+}
+
 function boolFlag(flags: Record<string, string | boolean | string[]>, key: string): boolean {
   return flags[key] === true || flags[key] === "true";
 }
@@ -87,6 +99,8 @@ Usage:
   rereel validate <reel_dir> [--check-media]
   rereel inspect <reel_dir> [--scene <id>]
   rereel build <reel_dir> [--out <mp4>] [--template-dir <dir>] [--offline] [--storage-config <path>]
+  rereel still <reel_dir> (--frame <n>[,<n>...] | --sec <s>[,<s>...] | --scene <id>)
+               [--out <png_or_dir>] [--scale <0-1>] [--template-dir <dir>] [--offline] [--force] [--storage-config <path>]
   rereel cut-retakes --input <audio_or_video> [--asr-json <path>] [--script <path>] [--out <json>]
                      [--silence-db -40] [--min-silence-sec 0.45] [--keep-gap-sec 0.14] [--target-sec <sec>]
   rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
@@ -218,6 +232,25 @@ async function main(): Promise<number> {
       outPath: strFlag(flags, "out"),
       templateDir: strFlag(flags, "template-dir"),
       offline: boolFlag(flags, "offline"),
+    });
+    process.stdout.write(JSON.stringify(res) + "\n");
+    return EXIT_OK;
+  }
+
+  if (command === "still") {
+    const reelDir = positional[0];
+    if (!reelDir) throw new RereelError("still requires <reel_dir>", EXIT_USAGE);
+    const res = await renderStill({
+      reelDir,
+      storage,
+      frames: numListFlag(flags, "frame"),
+      secs: numListFlag(flags, "sec"),
+      scene: strFlag(flags, "scene"),
+      outPath: strFlag(flags, "out"),
+      scale: numFlag(flags, "scale"),
+      templateDir: strFlag(flags, "template-dir"),
+      offline: boolFlag(flags, "offline"),
+      force: boolFlag(flags, "force"),
     });
     process.stdout.write(JSON.stringify(res) + "\n");
     return EXIT_OK;

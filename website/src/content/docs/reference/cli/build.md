@@ -2,7 +2,7 @@
 title: rereel build
 description: Hydrate media, render only the Remotion chunks whose slice hash changed, concatenate losslessly, and compile audio with FFmpeg.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Builds an MP4 from a bundle. Video is rendered by Remotion in fixed-size frame chunks. A chunk is re-rendered only when its **slice hash** changes (see [Incremental rendering](/concepts/incremental-rendering/)). In `mix_plan` audio mode, chunks are rendered muted and the soundtrack is compiled separately (see [Audio compilation](/concepts/audio-compilation/)).

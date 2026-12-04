@@ -58,6 +58,19 @@ rereel build <reel_dir> [--out <mp4>] [--template-dir <dir>] [--offline] [--stor
 - Chunks are `video.chunkFrames` frames (default 300) and are reused when their slice hash, file, and frame count match.
 - Output: `{"status":"built","outPath":…,"sha256":…,"totalFrames":…,"fps":…,"chunksTotal":…,"chunksRendered":…,"chunksReused":…}`
 
+## still
+
+```bash
+rereel still <reel_dir> (--frame <n>[,<n>...] | --sec <s>[,<s>...] | --scene <id>)
+             [--out <png_or_dir>] [--scale <0-1>] [--template-dir <dir>] [--offline] [--force] [--storage-config <path>]
+```
+
+- Renders single composition frames as PNG with `remotion still`. `--frame`, `--sec`, and `--scene` can be combined; `--sec` uses `round(sec * fps)`, `--scene` picks the middle frame of a scene (`hook` / `cta` also work).
+- Default output: `<reel_dir>/build/stills/f<00000>.png`. `--out` is a PNG path for a single frame or a directory for several.
+- The Remotion bundle is cached in `build/still-bundle/` and rebuilt only when the template source or locked media change. Stills are cached by slice hash in `build/stills/manifest.json`; `--force` re-renders.
+- Frames outside `0..totalFrames-1` and `composite_merge` reels fail with exit `2`.
+- Output: `{"status":"rendered","fps":…,"totalFrames":…,"bundleReused":…,"frames":[{"frame":…,"sec":…,"path":…,"sha256":…,"reused":…}]}`
+
 ## patch
 
 ```bash

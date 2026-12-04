@@ -64,7 +64,7 @@ export interface BuildReelResult {
   chunksReused: number;
 }
 
-function inferDurationSec(props: Record<string, unknown>, timingPath?: string): number {
+export function inferDurationSec(props: Record<string, unknown>, timingPath?: string): number {
   if (timingPath && existsSync(timingPath)) {
     const timing = readJsonFile<{ duration_sec?: number }>(timingPath);
     if (typeof timing.duration_sec === "number" && timing.duration_sec > 0) {

@@ -63,7 +63,16 @@ import { Steps, Aside, Tabs, TabItem } from "@astrojs/starlight/components";
    npx @mathrunet/rereel validate reels/ep01
    ```
 
-4. **Rebuild:**
+4. **Preview the changed frames:**
+
+   ```bash
+   npx @mathrunet/rereel still reels/ep01 --scene s03
+   npx @mathrunet/rereel still reels/ep01 --frame 300,330,360
+   ```
+
+   Open each `frames[].path` and check the result before building. If it looks wrong, edit again and re-run `still`. Only frames whose slice changed are re-rendered, and the Remotion bundle is reused, so each round takes seconds. See [`rereel still`](/reference/cli/still/).
+
+5. **Rebuild:**
 
    ```bash
    npx @mathrunet/rereel build reels/ep01

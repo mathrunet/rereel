@@ -23,6 +23,7 @@ Requires Node.js >= 22. Commands that render, probe, or mix media additionally n
 | [`hydrate`](/reference/cli/hydrate/) | `rereel hydrate <reel_dir> [--template-dir <dir>] [--offline]` | Restore missing or stale `media/` files from storage, verifying SHA-256. |
 | [`validate`](/reference/cli/validate/) | `rereel validate <reel_dir> [--check-media]` | Check schema, lockfile completeness, and portability. Exit `1` when invalid. |
 | [`inspect`](/reference/cli/inspect/) | `rereel inspect <reel_dir> [--scene <id>]` | Print a compact timeline summary for agents. |
+| [`still`](/reference/cli/still/) | `rereel still <reel_dir> --frame <n>[,<n>...] [--sec <s>] [--scene <id>] [--scale <0-1>]` | Render single frames as PNG for fast visual checks; bundle and unchanged frames are cached. |
 | [`build`](/reference/cli/build/) | `rereel build <reel_dir> [--out <mp4>] [--template-dir <dir>] [--offline]` | Hydrate, render only changed chunks, concatenate, and mix audio. |
 | [`cut-retakes`](/reference/cli/cut-retakes/) | `rereel cut-retakes --input <media> [--asr-json <path>] [--script <path>] [...]` | Non-destructively detect silences, fillers, and retakes. |
 | [`patch`](/reference/cli/patch/) | `rereel patch <reel_dir> ripple-shift\|trim-segment\|swap-asset [...]` | Deterministic edits that keep `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` in sync. |
@@ -59,7 +60,7 @@ The parser is intentionally minimal. Knowing its rules avoids surprises:
 - Negative numbers work as values (`--delta-sec -0.5`, `--silence-db -40`) because they start with a single `-`.
 - If a flag is repeated with values, the **last** value wins.
 - Numeric flags are parsed with `Number()`; a non-finite value fails with exit code `2` (`Flag --<key> must be a number: <value>`).
-- Boolean flags (`--offline`, `--check-media`, `--no-keep-media`) accept `--flag`, `--flag=true`, or `--flag=false`. They can appear before or after positional arguments.
+- Boolean flags (`--offline`, `--check-media`, `--no-keep-media`, `--force`) accept `--flag`, `--flag=true`, or `--flag=false`. They can appear before or after positional arguments.
 
 ## Environment variables
 
@@ -68,7 +69,7 @@ The parser is intentionally minimal. Knowing its rules avoids surprises:
 | `REREEL_STORAGE_CONFIG` | all commands | Storage config path, checked after `--storage-config`. |
 | `REREEL_FFMPEG_BIN` (fallback `TSURUGI_FFMPEG_BIN`) | build, cut-retakes, audio compiler | FFmpeg binary. Default `ffmpeg`. |
 | `REREEL_FFPROBE_BIN` (fallback `TSURUGI_FFPROBE_BIN`) | freeze, build, cut-retakes | FFprobe binary. Default `ffprobe`. |
-| `REREEL_REMOTION_BIN` (fallback `TSURUGI_REMOTION_BIN`) | build | Remotion CLI binary. Default: `<template>/node_modules/.bin/remotion`, then `npx remotion`. |
+| `REREEL_REMOTION_BIN` (fallback `TSURUGI_REMOTION_BIN`) | build, still | Remotion CLI binary. Default: `<template>/node_modules/.bin/remotion`, then `npx remotion`. |
 | `REREEL_TEMPLATES_DIR` | build | First search root for `template.source: "builtin"`. The second root is `~/.samurai/templates/remotion`. |
 
 A missing binary (`ENOENT`) produces exit code `3`; a binary that exits non-zero produces exit code `4`.
