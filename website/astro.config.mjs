@@ -3,7 +3,7 @@ import { defineConfig, passthroughImageService } from "astro/config";
 import starlight from "@astrojs/starlight";
 
 export default defineConfig({
-  site: "https://rereel.mathru.net",
+  site: "https://rereel.dev",
   image: { service: passthroughImageService() },
   integrations: [
     starlight({
@@ -19,7 +19,7 @@ export default defineConfig({
       editLink: { baseUrl: "https://github.com/mathrunet/rereel/edit/main/website/" },
       lastUpdated: false,
       head: [
-        { tag: "meta", attrs: { property: "og:image", content: "https://rereel.mathru.net/og.png" } },
+        { tag: "meta", attrs: { property: "og:image", content: "https://rereel.dev/og.png" } },
         { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
       ],
       sidebar: [

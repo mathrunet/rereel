@@ -4,7 +4,7 @@
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-📖 **Documentation: [rereel.mathru.net](https://rereel.mathru.net)**
+📖 **Documentation: [rereel.dev](https://rereel.dev)**
 
 ## Why `rereel`?
 
@@ -59,7 +59,7 @@ npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 npx @mathrunet/rereel build ./reels/ep01 --out ./reels/ep01/build/final.mp4
 ```
 
-> `--template-path` is resolved relative to the reel directory. See the [full documentation](https://rereel.mathru.net) for every command and file format.
+> `--template-path` is resolved relative to the reel directory. See the [full documentation](https://rereel.dev) for every command and file format.
 
 Try the included 10-second reel from a repository checkout:
 
