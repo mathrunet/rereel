@@ -30,14 +30,18 @@ function dbToLinear(db: number): number {
 export function measureLoudness(filePath: string): LoudnessStats {
   const res = runProcess(
     ffmpegBin(),
-    ["-hide_banner", "-nostats", "-i", filePath, "-af", "ebur128=peak=true", "-f", "null", "-"],
+    [
+      "-hide_banner", "-nostats", "-i", filePath, "-vn",
+      "-af", `${AUDIO_FORMAT},ebur128=peak=true:framelog=quiet`, "-f", "null", "-",
+    ],
     { timeoutMs: 300_000 },
   );
   const text = res.stderr;
   const iMatch = [...text.matchAll(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/g)].pop();
   const tpMatch = [...text.matchAll(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/g)].pop();
+  const integratedLufs = iMatch ? Number(iMatch[1]) : null;
   return {
-    integratedLufs: iMatch ? Number(iMatch[1]) : null,
+    integratedLufs: integratedLufs !== null && integratedLufs > -70 ? integratedLufs : null,
     truePeakDbfs: tpMatch ? Number(tpMatch[1]) : null,
   };
 }

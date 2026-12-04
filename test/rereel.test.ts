@@ -24,6 +24,7 @@ import {
   writeJsonFile,
 } from "../src/index.js";
 import type { MixPlan, RereelLock, RereelSpec } from "../src/index.js";
+import { measureLoudness } from "../src/audio/audioCompiler.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -120,6 +121,26 @@ function makeSolidChunkMp4(dest: string, frames: number, fps = 30, color = "navy
     dest,
   ]);
 }
+
+test("loudness matches the stereo mix format and ignores audio below the absolute gate", (t) => {
+  const tmp = makeTempDir("rereel-loudness-");
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const mono = join(tmp, "mono.wav");
+  const stereo = join(tmp, "stereo.wav");
+  const nearSilence = join(tmp, "near-silence.wav");
+  makeTestWav(mono, 1);
+  runProcess(ffmpegBin(), [
+    "-v", "error", "-i", mono, "-ac", "2", "-c:a", "pcm_f32le", stereo,
+  ]);
+  runProcess(ffmpegBin(), [
+    "-v", "error", "-i", mono, "-af", "volume=-80dB", "-c:a", "pcm_f32le", nearSilence,
+  ]);
+
+  const stats = measureLoudness(stereo);
+  assert.notEqual(stats.integratedLufs, null);
+  assert.deepEqual(measureLoudness(mono), stats);
+  assert.equal(measureLoudness(nearSilence).integratedLufs, null);
+});
 
 test("freeze -> clean-disk hydrate -> validate round-trip with local-cache", async () => {
   const tmp = makeTempDir("rereel-lock-");
