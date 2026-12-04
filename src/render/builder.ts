@@ -22,7 +22,7 @@ import {
 } from "../utils.js";
 import { concatenateCompositeVideo } from "./compositeVideo.js";
 import { computeChunkSliceHash } from "./sliceHash.js";
-import { computeTemplateSourceSha, detectTemplateEntry, resolveRemotionBin, stageTemplateWorkspace } from "./templateStage.js";
+import { computeTemplateSourceSha, detectTemplateEntry, resolveRemotionBin, stageTemplateMedia, stageTemplateWorkspace } from "./templateStage.js";
 
 interface ChunkManifestEntry {
   key: string;
@@ -281,8 +281,7 @@ export async function buildReel(options: BuildReelOptions): Promise<BuildReelRes
     const staged = await stageTemplateWorkspace(spec, reelDir, options.storage, options.templateDir);
     workTemplateDir = staged.workTemplateDir;
     await hydrateReel({ reelDir, templateDir: staged.sourceTemplateDir, storage: options.storage, offline: options.offline });
-    // Re-sync hydrated media into template public/media/
-    await stageTemplateWorkspace(spec, reelDir, options.storage, staged.sourceTemplateDir);
+    stageTemplateMedia(reelDir, workTemplateDir);
     templateSha = computeTemplateSourceSha(workTemplateDir);
     entry = detectTemplateEntry(workTemplateDir, spec.template?.entry);
   } else {

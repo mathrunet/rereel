@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import test from "node:test";
@@ -34,10 +34,18 @@ test("resolves a Kogatana archive with its package under remotion/", async (t) =
     resolveTemplateDirectory({ ...spec, archiveSha256: "0".repeat(64) }, root, storage),
     /SHA-256 does not match/,
   );
-  await assert.rejects(stageTemplateWorkspace({
+  const bundleSpec: RereelSpec = {
     schemaVersion: 1, kind: "remotion_chapter", audioMode: "none", template: spec,
     video: { width: 160, height: 90, fps: 30, aspect: "16:9" },
-  }, root, storage, resolved), /cannot override/);
+  };
+  await assert.rejects(stageTemplateWorkspace(bundleSpec, root, storage, resolved), /cannot override/);
+
+  const reelDir = join(root, "reel");
+  mkdirSync(join(reelDir, "build", "template", "node_modules"), { recursive: true });
+  writeJsonFile(join(reelDir, "rereel.json"), bundleSpec);
+  writeJsonFile(join(reelDir, "props.json"), { duration_sec: 1 });
+  // Archive staging and hydration must succeed without an external override.
+  await assert.rejects(buildReel({ reelDir, storage }), /Could not find Remotion entry/);
 });
 
 test("composite normalizes different frame rates, encoders and stream layouts before joining", async (t) => {

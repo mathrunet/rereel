@@ -163,7 +163,7 @@ export async function resolveTemplateDirectory(
 }
 
 /**
- * Stages a template workspace with cached `node_modules` and copies hydrated `media/` into `public/`.
+ * Stages a template workspace with cached `node_modules`.
  */
 export async function stageTemplateWorkspace(
   spec: RereelSpec,
@@ -216,11 +216,13 @@ export async function stageTemplateWorkspace(
     }
   }
 
-  // Copy hydrated media/ into template public/media/
+  return { workTemplateDir, sourceTemplateDir };
+}
+
+/** Copies hydrated bundle media into the staged Remotion public directory. */
+export function stageTemplateMedia(reelDir: string, workTemplateDir: string): void {
   const mediaSrc = join(reelDir, "media");
   if (existsSync(mediaSrc)) {
     copyTree(mediaSrc, join(workTemplateDir, "public", "media"), new Set());
   }
-
-  return { workTemplateDir, sourceTemplateDir };
 }
