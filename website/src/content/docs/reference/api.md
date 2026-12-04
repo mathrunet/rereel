@@ -259,6 +259,35 @@ function swapLockedAsset(
 
 ---
 
+## Beat sync
+
+```ts
+// Node (main entry): the CLI operations
+function importBeats(options: { reelDir: string; from: string; format?: BeatImportFormat; audio?: string; offsetSec?: number; dryRun?: boolean }): BeatsCommandResult;
+function detectBeats(options: { reelDir: string; audio?: string; offsetSec?: number; bpmHint?: number; minBpm?: number; maxBpm?: number;
+  beatsPerBar?: number; tightness?: number; dryRun?: boolean }): BeatsCommandResult & { detection: DetectResult["diagnostics"] };
+function checkBeats(options: { reelDir: string; audio?: string; specBpm?: number; from?: number; to?: number; fix?: boolean; fixSlips?: boolean; dryRun?: boolean }): Omit<CheckResult, "track"> & { key: string; audio: string; written: boolean };
+function readBeatTrack(reelDir: string): BeatTrack | null;
+function snapToBeatReel(options: { reelDir: string; targets?: Array<"cuts" | "overlays" | "captions" | "sfx" | "all">; paths?: string[];
+  grid?: "beat" | "half" | "bar"; maxShiftSec?: number; dryRun?: boolean; force?: boolean }): SnapToBeatResult;
+
+// Lower level: analysis on any decoded audio
+function readAudioEnvelopes(audioPath: string): AudioEnvelopes;           // ffmpeg decode + energy / low-band / spectral-flux envelopes
+function envelopesFromSamples(samples: ArrayLike<number>, sampleRate?: number): AudioEnvelopes;
+function detectBeatsFromEnvelopes(envelopes: AudioEnvelopes, options?: DetectOptions): DetectResult; // audio seconds
+function checkBeatTrack(track: BeatTrack, envelopes: AudioEnvelopes, options?: CheckOptions): CheckResult;
+```
+
+The template runtime is a separate, dependency-free entry that also runs in the browser:
+
+```ts
+import { buildBeatGrid, beatStateAt, beatMotionEnabled, snapToBeat, beatTrackFromMood } from "@mathrunet/rereel/beat";
+```
+
+It is re-exported from the main entry as well. See [Sync cuts and effects to the beat](/guides/beat-sync/#use-the-beats-in-a-template).
+
+---
+
 ## Storage
 
 ```ts

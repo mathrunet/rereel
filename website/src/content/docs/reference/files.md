@@ -73,6 +73,7 @@ TypeScript type: `RereelSpec`.
 | `timingFile` | string | no | `timing.json` (when read) | Set by `freeze --timing`. |
 | `captionsFile` | string | no | `captions.srt` (when read) | Set by `freeze --captions`. |
 | `chaptersFile` | string | no | — | Set by `freeze --chapters`. |
+| `beatsPropsKey` | string | no | `beats` | Key in `props.json` holding the beat track written by [`beats`](/reference/cli/beats/). |
 
 ### TemplateRef
 
@@ -268,6 +269,7 @@ The input props of your Remotion composition, passed to `remotion render --props
 - **Duration** must be discoverable by `build`: `duration_sec`, `durationSec`, `durationInFrames` + `fps`, `clip.start_sec`/`clip.end_sec`, or `outline.duration_sec` (unless `timing.json` provides `duration_sec`).
 - **Timed items** should carry `start_sec`/`end_sec` (or frame keys) so that edits invalidate only the affected chunks. See [slice presets](#slice-presets).
 - Top-level `audio` is ignored by chunk hashing (generic extractor).
+- **Beat track**: `beats` (or `beatsPropsKey`) holds the `rereel.beats` track written by [`rereel beats`](/reference/cli/beats/) (video-timeline seconds). It is a global key, so changing it re-renders every chunk. See [Sync cuts and effects to the beat](/guides/beat-sync/).
 - `inspect` reads `scenes[]` (`id`, `start_sec`, `end_sec`, `duration_sec`, `narration` / `text`) and counts `cuts` / `edit.cuts`.
 
 When `audioMode` is `mix_plan` and there is no `mix_plan.json`, `build` derives one from these props keys:

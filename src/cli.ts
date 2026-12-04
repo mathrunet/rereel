@@ -11,13 +11,16 @@ import { validateReel } from "./bundle/validate.js";
 import { cutRetakesAndSilence } from "./cut/retakeSilence.js";
 import { inspectReel } from "./edit/inspect.js";
 import { rippleShiftReel, swapBundleAsset, trimNarrationSegment } from "./edit/patcher.js";
+import { type SnapTarget, snapToBeatReel } from "./edit/snapToBeat.js";
+import { type BeatImportFormat, checkBeats, detectBeats, importBeats, readBeatTrack } from "./beat/beats.js";
+import type { SnapGrid } from "./beat/runtime.js";
 import { buildReel } from "./render/builder.js";
 import { renderStill } from "./render/still.js";
 import { StorageRegistry, loadStorageConfig } from "./storage/provider.js";
 import type { RereelSpec, SlicePreset } from "./types.js";
 import { EXIT_FAIL, EXIT_OK, EXIT_USAGE, RereelError, readJsonFile, writeJsonFile } from "./utils.js";
 
-const BOOLEAN_FLAGS = new Set(["offline", "check-media", "no-keep-media", "force"]);
+const BOOLEAN_FLAGS = new Set(["offline", "check-media", "no-keep-media", "force", "fix", "fix-slips", "dry-run"]);
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Record<string, string | boolean | string[]> } {
   const positional: string[] = [];
@@ -82,6 +85,12 @@ function numListFlag(flags: Record<string, string | boolean | string[]>, key: st
   });
 }
 
+function listFlag(flags: Record<string, string | boolean | string[]>, key: string): string[] | undefined {
+  const v = flags[key];
+  const raw = typeof v === "string" ? [v] : Array.isArray(v) ? v : undefined;
+  return raw?.flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
+}
+
 function boolFlag(flags: Record<string, string | boolean | string[]>, key: string): boolean {
   return flags[key] === true || flags[key] === "true";
 }
@@ -106,6 +115,14 @@ Usage:
   rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
   rereel patch <reel_dir> trim-segment --id <seg_id> [--src-start-sec <sec>] [--duration-sec <sec>] [--start-sec <sec>] [--gain-db <db>]
   rereel patch <reel_dir> swap-asset --old <ref> --new <ref_or_file> [--provider <name>] [--storage-config <path>]
+  rereel patch <reel_dir> snap-to-beat [--target cuts|overlays|captions|sfx|all[,...]] [--path <dot.path>]
+               [--grid beat|half|bar] [--max-shift-sec 0.15] [--dry-run] [--force]
+  rereel beats <reel_dir> show
+  rereel beats <reel_dir> import --from <file> [--format auto|samurai-rhythm|mood|rereel|json|text]
+               [--audio <ref>] [--offset-sec <sec>] [--dry-run]
+  rereel beats <reel_dir> detect [--audio <file>] [--offset-sec <sec>] [--bpm-hint <bpm>] [--min-bpm 60] [--max-bpm 200]
+               [--beats-per-bar 4] [--tightness 1000] [--dry-run]
+  rereel beats <reel_dir> check [--audio <file>] [--spec-bpm <bpm>] [--from <sec>] [--to <sec>] [--fix [--fix-slips]] [--dry-run]
 `;
   process.stderr.write(help);
 }
@@ -278,6 +295,65 @@ async function main(): Promise<number> {
     return EXIT_OK;
   }
 
+  if (command === "beats") {
+    const [reelDir, op] = positional;
+    if (!reelDir || !op) throw new RereelError("beats requires <reel_dir> <show|import|detect|check>", EXIT_USAGE);
+    if (op === "show") {
+      const track = readBeatTrack(reelDir);
+      process.stdout.write(JSON.stringify(track
+        ? { status: "ok", ...track, beats: undefined, downbeats: undefined, beatCount: track.beats?.length ?? 0,
+          downbeatCount: track.downbeats?.length ?? 0, firstBeats: track.beats?.slice(0, 8) ?? [] }
+        : { status: "missing" }) + "\n");
+      return track ? EXIT_OK : EXIT_FAIL;
+    }
+    if (op === "import") {
+      const from = strFlag(flags, "from");
+      if (!from) throw new RereelError("beats import requires --from <file>", EXIT_USAGE);
+      const res = importBeats({
+        reelDir,
+        from,
+        format: strFlag(flags, "format") as BeatImportFormat | undefined,
+        audio: strFlag(flags, "audio"),
+        offsetSec: numFlag(flags, "offset-sec"),
+        dryRun: boolFlag(flags, "dry-run"),
+      });
+      process.stdout.write(JSON.stringify(res) + "\n");
+      return EXIT_OK;
+    }
+    if (op === "detect") {
+      const res = detectBeats({
+        reelDir,
+        audio: strFlag(flags, "audio"),
+        offsetSec: numFlag(flags, "offset-sec"),
+        bpmHint: numFlag(flags, "bpm-hint"),
+        minBpm: numFlag(flags, "min-bpm"),
+        maxBpm: numFlag(flags, "max-bpm"),
+        beatsPerBar: numFlag(flags, "beats-per-bar"),
+        tightness: numFlag(flags, "tightness"),
+        dryRun: boolFlag(flags, "dry-run"),
+      });
+      process.stdout.write(JSON.stringify(res) + "\n");
+      return EXIT_OK;
+    }
+    if (op === "check") {
+      const fix = boolFlag(flags, "fix");
+      const res = checkBeats({
+        reelDir,
+        audio: strFlag(flags, "audio"),
+        specBpm: numFlag(flags, "spec-bpm"),
+        from: numFlag(flags, "from"),
+        to: numFlag(flags, "to"),
+        fix,
+        fixSlips: boolFlag(flags, "fix-slips"),
+        dryRun: boolFlag(flags, "dry-run"),
+      });
+      process.stdout.write(JSON.stringify(res) + "\n");
+      // Without --fix the check only reports (phase slips are a warning). With --fix, fail when the gate disabled beat motion.
+      return fix && !res.gate?.enabled ? EXIT_FAIL : EXIT_OK;
+    }
+    throw new RereelError(`Unknown beats op: ${op}`, EXIT_USAGE);
+  }
+
   if (command === "patch") {
     const [reelDir, op] = positional;
     if (!reelDir || !op) throw new RereelError("patch requires <reel_dir> <op>", EXIT_USAGE);
@@ -308,6 +384,21 @@ async function main(): Promise<number> {
       const newRef = strFlag(flags, "new");
       if (!oldRef || !newRef) throw new RereelError("swap-asset requires --old and --new", EXIT_USAGE);
       const res = await swapBundleAsset(reelDir, oldRef, newRef, storage, strFlag(flags, "provider"));
+      process.stdout.write(JSON.stringify(res) + "\n");
+      return EXIT_OK;
+    }
+    if (op === "snap-to-beat") {
+      const grid = strFlag(flags, "grid") as SnapGrid | undefined;
+      if (grid && !["beat", "half", "bar"].includes(grid)) throw new RereelError("--grid must be beat, half, or bar", EXIT_USAGE);
+      const res = snapToBeatReel({
+        reelDir,
+        targets: listFlag(flags, "target") as Array<SnapTarget | "all"> | undefined,
+        paths: listFlag(flags, "path"),
+        grid,
+        maxShiftSec: numFlag(flags, "max-shift-sec"),
+        dryRun: boolFlag(flags, "dry-run"),
+        force: boolFlag(flags, "force"),
+      });
       process.stdout.write(JSON.stringify(res) + "\n");
       return EXIT_OK;
     }

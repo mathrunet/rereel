@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./beat": {
+      "types": "./dist/beat/runtime.d.ts",
+      "import": "./dist/beat/runtime.js"
     }
   },
   "bin": {

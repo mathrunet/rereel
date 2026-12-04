@@ -26,6 +26,7 @@ When AI coding agents (Claude Code, Codex, Cursor, etc.) produce or iterate on R
 - **Glitch-free FFmpeg multi-track audio compilation**: Renders video chunks `--muted` and compiles narration segments, BGM with automatic speech-interval ducking, SFX, and 2-pass EBU R128 `loudnorm` in a single FFmpeg pass — eliminating chunk-boundary audio clicks.
 - **Non-destructive silence & retake cutting (`cut-retakes`)**: Uses Whisper word timestamps (`--asr-json`) + FFmpeg `silencedetect` to drop false starts, stumbles, fillers, and long silences without modifying original audio/video files (`tempo_ratio = 1.0`).
 - **Single-frame previews for AI agents (`still`)**: Render just the frames you edited as PNG (`--frame`, `--sec`, `--scene`) so an agent can look at the result, fix `props.json`, and check again in seconds. The Remotion bundle and unchanged frames are cached.
+- **Beat sync (`beats` / `patch snap-to-beat` / `@mathrunet/rereel/beat`)**: Import the BGM's beats from an analyzer (samurai.rhythm, librosa/madmom output, …) or detect them with a built-in Node + ffmpeg tracker, snap cuts, captions, and SFX onto beats or downbeats, and drive beat-synced flashes and pulses in your template.
 - **AI-friendly ripple patching (`patch` / `inspect`)**: Shift downstream timestamps across `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` atomically with `ripple-shift`, or trim individual segments.
 - **AI agent skill**: [`skills/rereel/SKILL.md`](skills/rereel/SKILL.md) teaches Claude Code, Codex, Cursor, and other agents the inspect → edit → validate → still → build loop. Install it as a Claude Code plugin or with `npx skills add`.
 
@@ -98,6 +99,32 @@ node dist/cli.js build examples/minimal-short
 ```
 
 The example uses its own Remotion template and writes `examples/minimal-short/build/output.mp4`. Change `hook.text` in the example's `props.json` and run the build again to render the first chunk and reuse the second.
+
+## Beat Sync
+
+Store the beats of the BGM in `props.json`, snap the edit onto them, and pulse your template on the beat:
+
+```bash
+# Beats from an analyzer (most accurate) ... or the built-in tracker (Node + ffmpeg only)
+npx @mathrunet/rereel beats ./reels/ep01 import --from ./analysis/song.rhythm.json
+npx @mathrunet/rereel beats ./reels/ep01 detect --bpm-hint 124
+
+# Verify against the audio and gate beat motion (confidence 0 when the beats cannot be trusted)
+npx @mathrunet/rereel beats ./reels/ep01 check --fix --spec-bpm 124
+
+# Move cut and caption boundaries onto the nearest beat (frame-rounded, at most 0.15 s)
+npx @mathrunet/rereel patch ./reels/ep01 snap-to-beat --target cuts,captions --grid beat --dry-run
+```
+
+```tsx
+import { beatMotionEnabled, beatStateAt, buildBeatGrid } from "@mathrunet/rereel/beat";
+
+const grid = buildBeatGrid(props.beats);
+const { env } = beatMotionEnabled(grid) ? beatStateAt(frame / fps, grid, { fps }) : { env: 0 };
+// scale(1 + 0.04 * env), brightness(1 + 0.3 * env), ...
+```
+
+The built-in tracker reached an F-measure of 0.78–0.98 (±70 ms) on full songs; pass `--bpm-hint` for ballads (double/half tempo is the usual error) and import beats from an analyzer before snapping to downbeats. See [Beat sync](https://rereel.dev/guides/beat-sync/).
 
 ## Non-Destructive Silence & Retake Cutting
 

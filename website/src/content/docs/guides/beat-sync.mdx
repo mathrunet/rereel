@@ -1,0 +1,127 @@
+---
+title: Sync cuts and effects to the beat
+description: Store the beats of the BGM in props.json, snap cuts and captions onto them, and drive beat-synced effects in your Remotion template.
+sidebar:
+  order: 4
+---
+
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+Beat sync (cutting and flashing on the music) takes three pieces, and rereel provides all of them:
+
+1. **A beat track** in `props.json` (`props.beats`, video-timeline seconds), imported from an analyzer or detected from the BGM.
+2. **Snapping**: `rereel patch snap-to-beat` moves cut, overlay, caption, and SFX boundaries onto the nearest beat, half beat, or downbeat.
+3. **A runtime** for templates: `@mathrunet/rereel/beat` turns the current frame into a beat envelope, beat phase, and bar phase.
+
+<Steps>
+
+1. **Get the beats.** Import them when you have a dedicated analysis (most accurate), or detect them with the built-in tracker:
+
+   ```bash
+   # From an analyzer (samurai.rhythm, Samurai lyrics structure/mood, {beats:[...]}, madmom text, ...)
+   npx rereel beats reels/ep01 import --from analysis/song.rhythm.json
+
+   # Built-in: Node + ffmpeg only. Pass the felt tempo when you know it.
+   npx rereel beats reels/ep01 detect --bpm-hint 124
+   ```
+
+   The BGM and its timeline offset come from the first `bgm[]` cue of `mix_plan.json` (or from `audio_path` + `clip` for lyrics templates), so audio seconds are mapped to video seconds for you: `timeline = audio + start_sec - src_start_sec`. Use `--audio` / `--offset-sec` to override.
+
+2. **Check them against the audio** and record whether beat motion is safe:
+
+   ```bash
+   npx rereel beats reels/ep01 check --fix --spec-bpm 124
+   ```
+
+   With `--fix`, the gate sets `confidence: 0` (beat motion off) when there are no beats, the tempo disagrees with `--spec-bpm` (×1, ×2, ×½ within ±4%), or the analyzer's confidence was below 0.5. Downbeats are moved only when the kick/bass contrast is clear.
+
+3. **Snap the edit onto the music** (preview with `--dry-run` first):
+
+   ```bash
+   npx rereel patch reels/ep01 snap-to-beat --target cuts,captions --grid beat --max-shift-sec 0.15 --dry-run
+   npx rereel patch reels/ep01 snap-to-beat --target cuts,captions --grid beat --max-shift-sec 0.15
+   ```
+
+4. **Look at the frames on the beat**, then build:
+
+   ```bash
+   npx rereel still reels/ep01 --sec 4.033,4.25
+   npx rereel build reels/ep01
+   ```
+
+</Steps>
+
+## The beat track
+
+```jsonc
+// props.json
+{
+  "beats": {
+    "format": "rereel.beats",
+    "version": 1,
+    "source": "import:samurai.rhythm",   // or "detect", "import:mood", "import:json", "import:text"
+    "bpm": 124.481,
+    "beats": [0.137, 0.62, 1.103, ...],   // video-timeline seconds, ascending
+    "downbeats": [1.11, 3.06, ...],       // bar starts (null when unknown)
+    "beatsPerBar": 4,
+    "confidence": 0.967,                  // 0 disables beat motion
+    "timelineOffsetSec": -30,             // timeline = audio + offset
+    "audio": { "path": "media/song.mp3", "sha256": "…" },
+    "gate": { "enabled": true, "reasons": [], "specBpm": 124, "measuredBpm": 124.481 }
+  }
+}
+```
+
+The key is `beats` unless `rereel.json` sets `beatsPropsKey`. Because the beat track is a global props key, changing it re-renders every chunk: beat indices and bar numbers depend on the whole list.
+
+## Use the beats in a template
+
+```tsx
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { beatMotionEnabled, beatStateAt, buildBeatGrid } from "@mathrunet/rereel/beat";
+
+export const Main: React.FC<{ beats?: unknown }> = ({ beats }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const grid = buildBeatGrid(beats as never);
+  const { env, barPhase } = beatMotionEnabled(grid)
+    ? beatStateAt(frame / fps, grid, { fps })
+    : { env: 0, barPhase: 0 };
+  return (
+    <AbsoluteFill style={{ transform: `scale(${1 + 0.04 * env})`, filter: `brightness(${1 + 0.3 * env})` }}>
+      {/* barPhase (0..1 within the bar) is handy for per-bar sweeps */}
+    </AbsoluteFill>
+  );
+};
+```
+
+<Aside type="caution">
+`useCurrentFrame()` inside a `<Sequence from={n}>` is relative to the sequence. Add `n` back (or read the frame at the top level) before calling the helpers, otherwise the beat phase restarts at every cut.
+</Aside>
+
+| Helper | Returns |
+| --- | --- |
+| `buildBeatGrid(track)` | Grid from `props.beats` (accepts `null`; falls back to an inactive grid). |
+| `beatStateAt(sec, grid, { fps })` | `{ env, phase, index, barPhase, bar, beatsPerBar }`; `env` is 1 on the nearest frame of each beat and decays exponentially. Idle outside the measured beats (intro silence, tail, end card). |
+| `beatMotionEnabled(grid)` | `false` when there are no beats or `confidence < 0.5`. |
+| `snapToBeat(sec, grid, { grid: "beat" \| "half" \| "bar", maxShiftSec, fps })` | Nearest snap target, or `sec` unchanged when too far. |
+| `beatTrackFromMood(mood, offset)` | Converts a Samurai lyrics `mood` to a beat track. |
+
+## How accurate is `detect`?
+
+The built-in tracker computes a spectral-flux onset envelope, estimates the tempo by autocorrelation, and tracks beats with dynamic programming (Ellis 2007). Downbeats come from the low band (kick and bass) through a Viterbi over the bar position.
+
+Measured on four full songs (70–124 BPM) against Demucs-based reference beats:
+
+| | F-measure (±70 ms) |
+| --- | --- |
+| Beats (with `--bpm-hint` for the 70 BPM ballad) | 0.78–0.98 |
+| Downbeats | 0.29–0.97 |
+
+- **Double/half tempo** is the most common error: a 70 BPM ballad was tracked at 140 without a hint. `detect` warns with `tempo_ambiguous` when a ×2/×½ candidate scores close; re-run with `--bpm-hint`.
+- **Downbeats** from the low band are unreliable on some songs (`downbeats_uncertain` warning). Import beats from an analyzer before snapping with `--grid bar`.
+- `--tightness` (default 1000) keeps beats on the estimated period. Lower it (100–300) for live or rubato music.
+
+## Phase slips
+
+`check` also reports `phase_slips_suspected` when, over two bars, the onsets halfway between beats are clearly stronger than on the beats (a tracker locked onto the off-beat). The test uses full-band energy, so it also fires on correct beats in heavily syncopated mixes; it is a warning only. `check --fix --fix-slips` moves the flagged beats by half a beat. Verify the result with `still` before keeping it.

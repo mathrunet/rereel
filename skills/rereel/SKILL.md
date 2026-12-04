@@ -1,6 +1,6 @@
 ---
 name: rereel
-description: Edit, rebuild, and version Remotion videos as Git-friendly code with `@mathrunet/rereel`. Use whenever a task touches a rereel bundle (`rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`), asks to change a caption, cut, timing, asset, or narration in a Remotion video, to cut silence or retakes from a recording, to freeze a Remotion working directory for Git, to preview a single frame as a PNG while editing, or to render an MP4 without re-rendering the whole video.
+description: Edit, rebuild, and version Remotion videos as Git-friendly code with `@mathrunet/rereel`. Use whenever a task touches a rereel bundle (`rereel.json`, `rereel.lock.json`, `props.json`, `mix_plan.json`), asks to change a caption, cut, timing, asset, or narration in a Remotion video, to cut silence or retakes from a recording, to freeze a Remotion working directory for Git, to preview a single frame as a PNG while editing, to sync cuts, captions, or effects to the beat of the music (音ハメ), or to render an MP4 without re-rendering the whole video.
 ---
 
 # rereel: Video-as-Code for Remotion
@@ -79,6 +79,20 @@ The new file is hashed, stored, and locked. References are rewritten. Do not ove
 npx rereel cut-retakes --input raw/take1.wav --asr-json raw/take1.json --script script.md --out cuts.json
 ```
 Map each segment to `mix_plan.json` `narration[]`: `id` → `id`, `timelineStartSec` → `start_sec`, `srcStartSec` → `src_start_sec`, `durationSec` → `duration_sec` (plus `fadeInSec`/`fadeOutSec`). Show the user the `dropped` list before applying it. The source file is never modified.
+
+### Sync cuts and effects to the music (beat sync)
+```bash
+npx rereel beats <reel_dir> import --from analysis/song.rhythm.json   # preferred: beats from an analyzer
+npx rereel beats <reel_dir> detect --bpm-hint 124                    # otherwise: built-in tracker (ffmpeg)
+npx rereel beats <reel_dir> check --fix --spec-bpm 124               # gate: confidence 0 when untrustworthy
+npx rereel patch <reel_dir> snap-to-beat --target cuts,captions --grid beat --max-shift-sec 0.15 --dry-run
+```
+- Beats live in `props.beats` in video-timeline seconds. The BGM and its offset come from the first `mix_plan.json` `bgm[]` cue (`--audio` / `--offset-sec` override). Never hand-edit the beat list.
+- Read `warnings`: on `tempo_ambiguous`, ask the user for the felt tempo (or use the music spec) and re-run `detect --bpm-hint`. On `downbeats_uncertain`, do not snap with `--grid bar` until beats are imported from an analyzer.
+- Show the `--dry-run` moves to the user, apply, then `still` the frames on both sides of a few moved boundaries before `build`. Items reported in `skipped` (`would_collapse`) stay unchanged.
+- `snap-to-beat` refuses gated-off tracks (`check --fix` failed). Report the gate `reasons` instead of forcing it.
+- In templates, use `@mathrunet/rereel/beat` (`buildBeatGrid(props.beats)`, `beatStateAt(frame / fps, grid, { fps })`, `beatMotionEnabled(grid)`). Inside a `<Sequence>`, add the sequence offset back to the frame.
+- Changing `props.beats` re-renders every chunk (it is a global key). Say so when reporting the build.
 
 ### Put an existing Remotion project under Git (freeze)
 ```bash

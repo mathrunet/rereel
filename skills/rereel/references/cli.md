@@ -77,11 +77,31 @@ rereel still <reel_dir> (--frame <n>[,<n>...] | --sec <s>[,<s>...] | --scene <id
 rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
 rereel patch <reel_dir> trim-segment --id <seg_id> [--src-start-sec <sec>] [--duration-sec <sec>] [--start-sec <sec>] [--gain-db <db>]
 rereel patch <reel_dir> swap-asset --old <ref> --new <lock_key_or_file> [--provider <name>] [--storage-config <path>]
+rereel patch <reel_dir> snap-to-beat [--target cuts|overlays|captions|sfx|all[,...]] [--path <dot.path>]
+             [--grid beat|half|bar] [--max-shift-sec 0.15] [--dry-run] [--force]
 ```
 
 - `ripple-shift` shifts `start_sec` / `at_sec` / frame keys `>= at` and `end_sec` / `endFrame` `> at`. It skips `anchor` / `end_anchor` objects and never changes `src_start_sec`.
 - `trim-segment` edits one `mix_plan.json` `narration[]` entry by `id`.
 - `swap-asset` keeps the old lock entry for undo. The next `freeze` drops unused entries.
+- `snap-to-beat` moves boundaries onto the beat track in `props.beats` (frame-rounded, within `--max-shift-sec`). Targets: `cuts` (default: `cuts`, `edit.cuts`, `scenes`, `images.shots`, `shots`, `clips`, `hook`, `cta`), `overlays`, `captions` (`captions.srt`), `sfx` (`mix_plan.json` `sfx[].at_sec`), plus `--path` arrays. Time 0, the video end, and boundaries outside the measured beats never move; items that would collapse are listed in `skipped`. Refuses tracks with `confidence < 0.5` unless `--force` (exit `2`). Output: `status` (`patched` / `dry_run` / `unchanged`), `moved[]` (`file`, `path`, `field`, `from`, `to`, `deltaSec`), `skipped[]`, `filesUpdated`.
+
+## beats
+
+```bash
+rereel beats <reel_dir> show
+rereel beats <reel_dir> import --from <file> [--format auto|samurai-rhythm|mood|rereel|json|text] [--audio <ref>] [--offset-sec <sec>] [--dry-run]
+rereel beats <reel_dir> detect [--audio <file>] [--offset-sec <sec>] [--bpm-hint <bpm>] [--min-bpm 60] [--max-bpm 200]
+             [--beats-per-bar 4] [--tightness 1000] [--dry-run]
+rereel beats <reel_dir> check [--audio <file>] [--spec-bpm <bpm>] [--from <sec>] [--to <sec>] [--fix [--fix-slips]] [--dry-run]
+```
+
+- The track is written to `props.beats` (or `beatsPropsKey`): `format: "rereel.beats"`, `bpm`, `beats[]`, `downbeats[]`, `beatsPerBar`, `confidence`, `timelineOffsetSec` (timeline = audio + offset), `audio` (`path` inside the bundle, `sha256`), `gate`.
+- Audio: `--audio`, else the first `mix_plan.json` `bgm[]` cue, else the plan derived from props (`audio_path` + `clip`, `audio.bgm_path`, `audio.tracks[]`). Offset = `start_sec - src_start_sec`; beats outside the cue window are dropped.
+- `import` formats: samurai.rhythm v1, Samurai lyrics structure / lyrics_pv props (`mood`), `rereel.beats`, `{beats|beat_times:[...], downbeats, bpm, beats_per_bar, confidence, unit}`, a JSON number array, text (`<time>[ <position>]`, position 1 = downbeat).
+- `detect` warnings: `tempo_ambiguous` (re-run with `--bpm-hint`), `downbeats_uncertain`, `low_confidence`. Output adds `detection` (tempo candidates, on/off ratio, downbeat contrast and breaks).
+- `check` reports `analysis` (phase slips), `downbeatPhase`, and `warnings` (`phase_slips_suspected`, `downbeat_phase_shifted`); exit `0`. With `--fix` it moves clearly shifted downbeats and writes `gate`; the gate fails (`confidence: 0`, exit `1`) on `no_beats`, `bpm_mismatch` (with `--spec-bpm`), or `low_confidence`. `--fix-slips` also moves slipped beats by half a beat (heuristic; check with `still`).
+- `show` exits `1` with `{"status":"missing"}` when there is no track.
 
 ## cut-retakes
 

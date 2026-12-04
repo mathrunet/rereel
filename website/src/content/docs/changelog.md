@@ -9,11 +9,16 @@ This page mirrors [`CHANGELOG.md`](https://github.com/mathrunet/rereel/blob/main
 
 ### Features
 
+- Add beat sync. `rereel beats <dir> import|detect|check|show` stores the BGM's beats in `props.json` (`props.beats`, video-timeline seconds). `import` reads samurai.rhythm, Samurai lyrics structures, generic `{beats:[...]}` JSON, and madmom-style text; `detect` is a built-in Node + ffmpeg tracker (spectral flux, autocorrelation tempo, dynamic-programming beats, low-band downbeats); `check --fix` verifies the track against the audio and gates beat motion.
+- Add `rereel patch <dir> snap-to-beat` to move cut, overlay, caption, and SFX boundaries onto the nearest beat, half beat, or downbeat (frame-rounded, `--max-shift-sec`, `--dry-run`).
+- Add the `@mathrunet/rereel/beat` entry point: a dependency-free runtime (`buildBeatGrid`, `beatStateAt`, `beatMotionEnabled`, `snapToBeat`) for beat-synced effects in Remotion templates.
+- `rereel.json` accepts `beatsPropsKey` to store the beat track under another props key.
 - Add `rereel still` to render single frames as PNG (`--frame`, `--sec`, `--scene`, `--scale`, `--out`). The Remotion bundle is cached until the template or locked media change, and stills are cached by slice hash, so agents can edit `props.json` and re-check a frame in seconds.
 
 ### Docs
 
 - The agent skill now previews changed frames with `still` before every `build`.
+- Add a beat sync guide, `beats` / `snap-to-beat` CLI references, and a beat sync recipe in the agent skill.
 
 ## 0.1.0 (2026-12-04)
 

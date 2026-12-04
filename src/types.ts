@@ -97,6 +97,8 @@ export interface RereelSpec {
   captionsFile?: string;
   /** Relative path to chapters.json (optional). */
   chaptersFile?: string;
+  /** Key in props.json holding the beat track written by `rereel beats` (default "beats"). */
+  beatsPropsKey?: string;
 }
 
 export type MediaKind = "image" | "video" | "audio" | "font" | "svg" | "archive" | "other";

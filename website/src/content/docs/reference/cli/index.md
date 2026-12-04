@@ -26,7 +26,8 @@ Requires Node.js >= 22. Commands that render, probe, or mix media additionally n
 | [`still`](/reference/cli/still/) | `rereel still <reel_dir> --frame <n>[,<n>...] [--sec <s>] [--scene <id>] [--scale <0-1>]` | Render single frames as PNG for fast visual checks; bundle and unchanged frames are cached. |
 | [`build`](/reference/cli/build/) | `rereel build <reel_dir> [--out <mp4>] [--template-dir <dir>] [--offline]` | Hydrate, render only changed chunks, concatenate, and mix audio. |
 | [`cut-retakes`](/reference/cli/cut-retakes/) | `rereel cut-retakes --input <media> [--asr-json <path>] [--script <path>] [...]` | Non-destructively detect silences, fillers, and retakes. |
-| [`patch`](/reference/cli/patch/) | `rereel patch <reel_dir> ripple-shift\|trim-segment\|swap-asset [...]` | Deterministic edits that keep `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` in sync. |
+| [`patch`](/reference/cli/patch/) | `rereel patch <reel_dir> ripple-shift\|trim-segment\|swap-asset\|snap-to-beat [...]` | Deterministic edits that keep `props.json`, `mix_plan.json`, `timing.json`, and `captions.srt` in sync, or snap boundaries to the beat. |
+| [`beats`](/reference/cli/beats/) | `rereel beats <reel_dir> show\|import\|detect\|check [...]` | Store the BGM's beats in `props.json` (import from an analyzer or detect with ffmpeg) and verify them against the audio. |
 
 ## Global options
 

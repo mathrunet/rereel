@@ -1,6 +1,6 @@
 ---
 title: rereel patch
-description: Deterministic bundle edits for agents — ripple-shift timestamps, trim a narration segment, or swap an asset reference.
+description: Deterministic bundle edits for agents — ripple-shift timestamps, trim a narration segment, swap an asset reference, or snap boundaries to the beat.
 sidebar:
   order: 8
 ---
@@ -14,6 +14,8 @@ rereel patch <reel_dir> ripple-shift --at-sec <sec> --delta-sec <sec>
 rereel patch <reel_dir> trim-segment --id <seg_id> [--src-start-sec <sec>] [--duration-sec <sec>]
                                      [--start-sec <sec>] [--gain-db <db>]
 rereel patch <reel_dir> swap-asset --old <ref> --new <ref_or_file> [--provider <name>]
+rereel patch <reel_dir> snap-to-beat [--target cuts|overlays|captions|sfx|all[,...]] [--path <dot.path>]
+                                     [--grid beat|half|bar] [--max-shift-sec 0.15] [--dry-run] [--force]
 ```
 
 All operations read `<reel_dir>/rereel.json` first (exit `2` if missing) to find the file names (`propsFile`, `mixPlanFile`, `timingFile`, `captionsFile`, `lockFile`) and `video.fps` (default `30`).
@@ -149,9 +151,53 @@ rereel patch ./reels/ep01 swap-asset --old media/bg_1a2b3c4d.png --new media/bg_
 
 ---
 
+## snap-to-beat
+
+Moves boundaries onto the nearest beat, half beat, or downbeat of the beat track in `props.json` (see [`beats`](/reference/cli/beats/) and the [beat sync guide](/guides/beat-sync/)).
+
+### What it does
+
+1. Builds a beat grid from `props.beats` (or `beatsPropsKey`). Refuses gated-off tracks (`confidence < 0.5`) unless `--force`.
+2. For each target, snaps every boundary to the nearest target time, **rounded to a frame**, if it is within `--max-shift-sec`. Boundaries outside the measured beats, at time `0`, or at the end of the video never move.
+3. Snapping is monotonic, so a boundary shared by adjacent cuts stays shared. An item whose length would become zero or negative is left as is and listed in `skipped` (`would_collapse`).
+4. Writes all changed files atomically (nothing is written with `--dry-run`).
+
+| Target | Where |
+| --- | --- |
+| `cuts` (default) | `props.json`: `cuts`, `edit.cuts`, `scenes` (or `scenes.scenes`), `images.shots`, `shots`, `clips`, `hook`, `cta` |
+| `overlays` | `props.json`: `overlays`, `edit.overlays` |
+| `captions` | `captions.srt` cue start and end |
+| `sfx` | `mix_plan.json`: `sfx[].at_sec` |
+| `--path <dot.path>` | Any other timed array in `props.json` (repeatable, comma-separated) |
+
+Supported item layouts: `start_sec`/`end_sec`, `start_sec` + `duration_sec`, `startSec`/`endSec`, `startFrame`/`endFrame`, `fromFrame` + `durationInFrames`, `atFrame`, `at_sec`, and back-to-back arrays of `duration_sec`-only items. The duration fields are recomputed from the snapped boundaries.
+
+### Options
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--target` | `cuts` | `cuts`, `overlays`, `captions`, `sfx`, or `all`. Repeatable or comma-separated. |
+| `--path` | — | Extra dot paths to timed arrays in `props.json`. |
+| `--grid` | `beat` | `beat`, `half` (beats and the points halfway between them), or `bar` (downbeats). |
+| `--max-shift-sec` | `0.15` | Maximum move per boundary. |
+| `--dry-run` | off | Report the moves without writing. |
+| `--force` | off | Snap even when the beat track is gated off. |
+
+### Output
+
+```json
+{"status":"patched","grid":"beat","maxShiftSec":0.15,
+ "moved":[{"file":"props.json","path":"scenes[0]","field":"end_sec","from":4.1,"to":4.0333,"deltaSec":-0.0667}],
+ "skipped":[],"filesUpdated":["props.json"]}
+```
+
+`status` is `patched`, `dry_run`, or `unchanged` (no boundary within reach).
+
+---
+
 ## Exit codes
 
 | Code | When |
 | --- | --- |
 | `0` | Patched. |
-| `2` | Missing `<reel_dir>` or operation (`patch requires <reel_dir> <op>`); unknown operation (`Unknown patch op: <op>`); missing required flags; non-numeric values; missing `rereel.json` (or `mix_plan.json` for `trim-segment`); segment not found; invalid JSON. |
+| `2` | Missing `<reel_dir>` or operation (`patch requires <reel_dir> <op>`); unknown operation (`Unknown patch op: <op>`); missing required flags; non-numeric values; missing `rereel.json` (or `mix_plan.json` for `trim-segment`); segment not found; invalid JSON; `snap-to-beat` without a beat track, with an unknown `--target` / `--grid`, or on a gated-off track without `--force`. |
