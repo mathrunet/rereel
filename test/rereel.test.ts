@@ -589,3 +589,54 @@ test("still renders single frames, caches unchanged frames, and reuses the bundl
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+function meanVolumeDb(file: string, startSec: number, durationSec: number): number {
+  const res = runProcess(ffmpegBin(), [
+    "-hide_banner", "-nostats", "-ss", String(startSec), "-t", String(durationSec), "-i", file,
+    "-af", "volumedetect", "-f", "null", "-",
+  ]);
+  const m = res.stderr.match(/mean_volume:\s*(-?[\d.]+|-inf) dB/);
+  return m && m[1] !== "-inf" ? Number(m[1]) : -120;
+}
+
+test("mix_plan end_card brand loops to the end, fades out and is ducked under speech like mix_audio.py", (t) => {
+  const tmp = makeTempDir("rereel-endcard-");
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  makeTestWav(join(tmp, "end.wav"), 2, 330);
+  const result = compileAudio({
+    baseDir: tmp,
+    outDir: tmp,
+    scope: "chapter",
+    plan: {
+      duration_sec: 10,
+      speech: [[3, 5]],
+      brand: [{ path: "end.wav", role: "end_card", start_sec: 2, loop: true }],
+    },
+  });
+  const brand = result.stems.brand;
+  const body = meanVolumeDb(brand, 6, 0.8);
+  // loop: the 2 s source keeps playing after 4 s
+  assert.ok(body > -60, `brand should still sound at 6 s (got ${body} dB)`);
+  // ducking: about -6 dB while speaking
+  const ducked = meanVolumeDb(brand, 3.6, 0.8);
+  assert.ok(body - ducked > 4.5 && body - ducked < 7.5, `duck depth ${body - ducked} dB`);
+  // default fade_out 3.0 s finishes on the last frame
+  const tail = meanVolumeDb(brand, 9.8, 0.2);
+  assert.ok(body - tail > 15, `tail should decay (body ${body}, tail ${tail})`);
+  // default delay 0 / fade_in 0.8: no gap at the start of the end card
+  assert.ok(meanVolumeDb(brand, 2.9, 0.1) > -60);
+});
+
+test("mix_plan narration placed on the full timeline is played", (t) => {
+  const tmp = makeTempDir("rereel-narration-");
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  makeTestWav(join(tmp, "narr.wav"), 1, 550);
+  const result = compileAudio({
+    baseDir: tmp,
+    outDir: tmp,
+    scope: "chapter",
+    plan: { duration_sec: 4, narration: [{ path: "narr.wav", start_sec: 2 }] },
+  });
+  assert.ok(meanVolumeDb(result.stems.narration, 2.2, 0.6) > -40);
+  assert.ok(meanVolumeDb(result.stems.narration, 0.2, 1.5) < -80);
+});

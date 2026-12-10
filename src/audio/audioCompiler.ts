@@ -5,7 +5,7 @@
  * - Non-destructive multi-segment narration (`src_start_sec`, `duration_sec`, `start_sec`, micro-fades)
  * - BGM cues with automatic speech-interval ducking ramps and crossfades
  * - SFX cues normalized to peak dBFS
- * - Brand parts (opening / end_card with delay and fade-in)
+ * - Brand parts (opening / end_card with delay, fade-in/out, loop; end_card is ducked under speech)
  * - Chapter stem merging + 2-pass EBU R128 loudnorm mastering
  * - Muxing compiled mix.wav onto a muted video stream (`-c:v copy -c:a aac`)
  */
@@ -269,23 +269,50 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
     groups.sfx.push(graph.addItem(abs, `s${idx}`, cue.at_sec ?? 0, len, { gainDb: gain }));
   });
 
-  // 5. Brand parts
+  // 5. Brand parts (same semantics as Tsurugi's mix_audio.py).
+  // delay_sec is measured from start_sec and skips the head of the source so it stays in sync with the picture.
+  // end_card parts default to the end_card_* settings, are cut at the end of the timeline (so the fade-out
+  // finishes on the last frame) and are ducked under speech like BGM cues. Opening parts are not ducked.
+  const speechIntervals = mergeIntervals(
+    options.plan.speech ?? derivedSpeech,
+    Math.max(SPEECH_JOIN_SEC, 2 * audioCfg.duck_ramp_sec),
+  );
+  const duck = buildDuckExpression(
+    speechIntervals,
+    audioCfg.bgm_lufs_under_narration - audioCfg.bgm_lufs_in_gaps,
+    audioCfg.duck_ramp_sec,
+  );
+  const endCardLabels: string[] = [];
   (options.plan.brand ?? []).forEach((part, idx) => {
     const abs = resolveMedia(part.path);
+    const endCard = part.role === "end_card";
     const start = part.start_sec ?? 0;
-    const delay = part.delay_sec ?? (part.role === "end_card" ? audioCfg.end_card_delay_sec : 0);
-    const fadeIn = part.fade_in_sec ?? (part.role === "end_card" ? audioCfg.end_card_fade_in_sec : 0);
-    const len = part.end_sec !== undefined && part.end_sec !== null ? part.end_sec - start : (probeMedia(abs).durationSec ?? 1);
+    const delay = part.delay_sec ?? (endCard ? audioCfg.end_card_delay_sec : 0);
+    const fadeIn = part.fade_in_sec ?? (endCard ? audioCfg.end_card_fade_in_sec : 0);
+    const fadeOut = part.fade_out_sec ?? (endCard ? audioCfg.end_card_fade_out_sec : 0);
+    const loop = part.loop ?? false;
+    let len: number;
+    if (part.end_sec !== undefined && part.end_sec !== null) {
+      len = part.end_sec - start;
+    } else {
+      len = loop ? duration - start : (probeMedia(abs).durationSec ?? 1);
+    }
+    len = Math.min(len, duration - start);
     const gain = gainTo(abs, audioCfg.brand_parts_lufs, part.gain_db ?? 0);
-    groups.brand.push(
-      graph.addItem(abs, `r${idx}`, start + delay, Math.max(0.01, len - delay), {
-        gainDb: gain,
-        srcStartSec: delay,
-        fadeInSec: fadeIn,
-        fadeOutSec: part.fade_out_sec ?? 0,
-      }),
-    );
+    const label = graph.addItem(abs, `r${idx}`, start + delay, Math.max(0.01, len - delay), {
+      gainDb: gain,
+      srcStartSec: delay,
+      loop,
+      fadeInSec: fadeIn,
+      fadeOutSec: fadeOut,
+    });
+    (endCard ? endCardLabels : groups.brand).push(label);
   });
+  if (endCardLabels.length > 0) {
+    graph.addGroup(endCardLabels, "g_brand_end", duration);
+    graph.filters.push(`[g_brand_end]${duck ?? "anull"}[g_brand_end_d]`);
+    groups.brand.push("g_brand_end_d");
+  }
 
   const bgmLen = duration + bgmTail;
   const lengths: Record<(typeof STEMS)[number], number> = {
@@ -298,15 +325,6 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
     graph.addGroup(groups[name], `g_${name}`, lengths[name]);
   }
 
-  const speechIntervals = mergeIntervals(
-    options.plan.speech ?? derivedSpeech,
-    Math.max(SPEECH_JOIN_SEC, 2 * audioCfg.duck_ramp_sec),
-  );
-  const duck = buildDuckExpression(
-    speechIntervals,
-    audioCfg.bgm_lufs_under_narration - audioCfg.bgm_lufs_in_gaps,
-    audioCfg.duck_ramp_sec,
-  );
   if (groups.bgm_stems.length > 0) {
     graph.addGroup(groups.bgm_stems, "g_bgm_stems", bgmLen);
     graph.filters.push(`[g_bgm]${duck ?? "anull"}[g_bgm_cues]`);

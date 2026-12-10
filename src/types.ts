@@ -143,6 +143,7 @@ export interface AudioSettings {
   duck_ramp_sec: number;
   end_card_delay_sec: number;
   end_card_fade_in_sec: number;
+  end_card_fade_out_sec: number;
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
@@ -155,8 +156,9 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   master_lufs: null,
   true_peak_dbtp: -1.5,
   duck_ramp_sec: 0.3,
-  end_card_delay_sec: 0.6,
-  end_card_fade_in_sec: 3.0,
+  end_card_delay_sec: 0.0,
+  end_card_fade_in_sec: 0.8,
+  end_card_fade_out_sec: 3.0,
 };
 
 export interface NarrationSegment {
@@ -200,6 +202,8 @@ export interface BrandAudioPart {
   delay_sec?: number | null;
   fade_in_sec?: number | null;
   fade_out_sec?: number | null;
+  /** Loop the source until end_sec (or the end of the timeline). Default false. */
+  loop?: boolean;
   gain_db?: number;
 }
 
