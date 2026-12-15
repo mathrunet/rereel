@@ -7,10 +7,11 @@
  * - SFX cues normalized to peak dBFS
  * - Brand parts (opening / end_card with delay, fade-in/out, loop; end_card is ducked under speech)
  * - Chapter stem merging + 2-pass EBU R128 loudnorm mastering
- * - Muxing compiled mix.wav onto a muted video stream (`-c:v copy -c:a aac`)
+ * - Muxing compiled mix.wav onto a muted video stream (`-c:v copy`, audio per encode_profile.json)
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { encodeAudioArgs, selectEncodeProfile } from "../encode/encodeProfile.js";
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type MixPlan } from "../types.js";
 import { EXIT_COMMAND, EXIT_FAIL, EXIT_USAGE, RereelError, ffmpegBin, filterScriptArgs, probeMedia, runProcess, sha256File, writeJsonFile } from "../utils.js";
 
@@ -133,6 +134,8 @@ export interface CompileAudioOptions {
   scope: "chapter" | "final";
   videoPath?: string;
   outVideoPath?: string;
+  /** 音声を合わせる書き出しプロファイル（short / long / auto）。未指定は SAMURAI_ENCODE_PROFILE → 動画の縦横。 */
+  encodeProfile?: string;
   timeoutMs?: number;
 }
 
@@ -422,6 +425,10 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
   if (options.videoPath) {
     const outVideo = resolve(options.outVideoPath ?? join(outDir, "output.mp4"));
     mkdirSync(dirname(outVideo), { recursive: true });
+    const videoPath = resolve(options.videoPath);
+    // 映像は copy のまま（色空間のタグも残る）。音声だけ出力の縦横で選んだプロファイルにそろえる。
+    const probed = probeMedia(videoPath);
+    const { profile } = selectEncodeProfile({ name: options.encodeProfile, width: probed.width, height: probed.height });
     runProcess(
       ffmpegBin(),
       [
@@ -429,7 +436,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
         "-v",
         "error",
         "-i",
-        resolve(options.videoPath),
+        videoPath,
         "-i",
         mixWav,
         "-map",
@@ -438,12 +445,7 @@ export function compileAudio(options: CompileAudioOptions): CompileAudioResult {
         "1:a:0",
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
+        ...encodeAudioArgs(profile),
         "-af",
         "apad",
         "-shortest",

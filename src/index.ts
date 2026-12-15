@@ -16,6 +16,7 @@ export * from "./render/templateStage.js";
 export * from "./render/builder.js";
 export * from "./render/still.js";
 export * from "./audio/audioCompiler.js";
+export * from "./encode/encodeProfile.js";
 export * from "./cut/retakeSilence.js";
 export * from "./edit/inspect.js";
 export { rippleShiftReel, swapLockedAsset, trimNarrationSegment } from "./edit/patcher.js";

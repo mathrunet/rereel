@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { colorConvertFilter, encodeContainerArgs, encodeVideoArgs, selectEncodeProfile } from "../encode/encodeProfile.js";
 import type { VideoSpec } from "../types.js";
 import { EXIT_FAIL, RereelError, countVideoFrames, ffmpegBin, ffprobeBin, runProcess } from "../utils.js";
 
@@ -57,17 +58,26 @@ export function concatenateCompositeVideo(paths: string[], video: VideoSpec, bui
     COPY_STREAM_FIELDS.every((key) => stream[key] === reference[key]),
   );
 
+  // 再エンコードは書き出しプロファイル（encode_profile.json）の映像設定で行う（CRF は使わない）。
+  const { profile } = canCopy ? { profile: null } : selectEncodeProfile({ width: video.width, height: video.height });
   const videoOnlyParts = parts.map((part, index) => {
     if (canCopy && part.streamCount === 1) return part;
     const path = join(buildDir, `composite-part-${index}.video.mp4`);
-    const codec = canCopy ? ["-c:v", "copy"] : [
-      "-vf", [
-        `scale=${video.width}:${video.height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
-        `pad=${video.width}:${video.height}:(ow-iw)/2:(oh-ih)/2`,
-        "setsar=1", "setpts=PTS-STARTPTS", `fps=${video.fps}:start_time=0`,
-      ].join(","),
-      "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-    ];
+    let codec: string[] = ["-c:v", "copy"];
+    if (profile) {
+      // 元が bt601 なら bt709 へ変換してから拡縮する（タグの付け替えだけだと色がずれる）。
+      const convert = colorConvertFilter(part.stream.color_space, profile);
+      codec = [
+        "-vf", [
+          ...(convert ? [convert] : []),
+          `scale=${video.width}:${video.height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+          `pad=${video.width}:${video.height}:(ow-iw)/2:(oh-ih)/2`,
+          "setsar=1", "setpts=PTS-STARTPTS", `fps=${video.fps}:start_time=0`,
+        ].join(","),
+        ...encodeVideoArgs(profile, video.fps),
+        ...encodeContainerArgs(profile),
+      ];
+    }
     runProcess(ffmpeg, ["-y", "-v", "error", "-i", part.path, "-map", "0:v:0", ...codec, path]);
     return probeVideoPart(path);
   });
