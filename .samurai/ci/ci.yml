@@ -1,0 +1,40 @@
+# Samurai CI（Linux）。macOS のテストは、Mac の ci_macos の枠を有効にしてから足す。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: samurai-linux-large
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # コンテナでは apt を使えないため、版とハッシュを固定した FFmpeg 8.1 を取る。
+      # 7.0.2 の静的ビルドは、音声の合成（-af apad -shortest）が終わらないため使わない。
+      # 月末のビルドは配布元に約 2 年残る。取れなくなったら、新しい月末のタグとハッシュに変える。
+      - name: FFmpeg の取得
+        env:
+          FFMPEG_RELEASE: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45
+          FFMPEG_VERSION: n8.1.3-1018-g945159fc5b
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) arch=linux64; sha=3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da ;;
+            aarch64) arch=linuxarm64; sha=ecc3b94e08441bbb1d1ed4e1d27c6000d8f8e7069a74661db639b8228fce6fdd ;;
+            *) echo "対応していない CPU です: $(uname -m)" >&2; exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/ffmpeg"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir.tar.xz" "$FFMPEG_RELEASE/ffmpeg-$FFMPEG_VERSION-$arch-gpl-8.1.tar.xz"
+          echo "$sha  $dir.tar.xz" | sha256sum -c -
+          tar -xJf "$dir.tar.xz" -C "$dir" --strip-components=1
+          echo "$dir/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
