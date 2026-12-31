@@ -1,4 +1,4 @@
-# Samurai CI（Linux）。macOS のテストは、Mac の ci_macos の枠を有効にしてから足す。
+# Samurai CI（Linux と macOS）。macOS のジョブは、Mac のノードの「CI（macOS）」の枠で動く。
 name: CI
 
 on:
@@ -35,6 +35,25 @@ jobs:
           echo "$sha  $dir.tar.xz" | sha256sum -c -
           tar -xJf "$dir.tar.xz" -C "$dir" --strip-components=1
           echo "$dir/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  test-macos:
+    runs-on: samurai-macos
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # ジョブからは Homebrew で入れられないため、Mac に入っているものを使う
+      - name: FFmpeg の確認
+        run: |
+          for c in ffmpeg ffprobe; do
+            command -v "$c" || { echo "$c がありません。Mac で brew install ffmpeg を実行してください" >&2; exit 1; }
+          done
+          ffmpeg -version | head -n 1
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
